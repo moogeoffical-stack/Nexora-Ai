@@ -1,57 +1,48 @@
 import os
-import requests
 import streamlit as st
-from pypdf import PdfReader
+from google import genai
+from google.genai import types
 
-st.set_page_config(
-    page_title="Nexora AI | Enterprise Intelligence",
-    page_icon="🏢",
-    layout="wide"
-)
+st.set_page_config(page_title="Nexora AI - Enterprise", page_icon="🏢")
+
+st.title("🏢 Nexora AI — Telesom / Dahabshiil / Somtel")
+st.caption("Waaxda: 24/7 Adeegga Macaamiisha (Customer Support) | Nidaamka Caqliga Sare ee Shirkadaha Waaweyn")
+st.divider()
+
+api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
+
+if not api_key:
+    st.error("Fadlan ku dar GEMINI_API_KEY qaybta Secrets ee Streamlit.")
+    st.stop()
+
+client = genai.Client(api_key=api_key)
 
 with st.sidebar:
-    st.title("🏢 Nexora AI")
-    st.caption("Enterprise B2B AI Platform")
-    st.divider()
-
-    company_name = st.text_input("Magaca Shirkadda (Company Name)", value="Telesom / Dahabshiil / Somtel")
-    
-    department = st.selectbox(
-        "Dooro Adeegga Shirkadda (Department)",
-        [
-            "24/7 Adeegga Macaamiisha (Customer Support)",
-            "Xogta & Xeerarka Shirkadda (Knowledge Base)",
-            "Otomatiga Hawlaha (Workflow Automation)",
-            "Falanqaynta Ganacsiga (Business Intelligence)"
-        ]
+    st.header("⚙️ Dejinta Shirkadda")
+    company_name = st.selectbox("Dooro Shirkadda:", ["Telesom", "Dahabshiil", "Somtel", "Shirkad Kale"])
+    company_info = st.text_area(
+        "Xogta Shirkadda (Adeegyada, Qiimaha, Sharciyada):",
+        value=f"{company_name} waxay bixisaa adeegyada isgaarsiinta, internet-ka xawaaraha sare, iyo adeegyada lacagaha mobile-ka (Zaad / eDahab) 24/7.",
+        height=200
     )
 
-    language = st.radio("Luqadda Jawaabta (Language)", ["Auto-Detect (Luqad Kasta)", "Af-Soomaali & English", "Af-Soomaali Kaliya", "English Only"])
-
-    st.divider()
-    st.subheader("📄 Xogta Shirkadda (Upload Docs)")
-    uploaded_file = st.file_uploader("Soo geli PDF ama TXT (Xeerarka/Qiimaha Shirkadda)", type=["pdf", "txt"])
-    
-    doc_text = ""
-    if uploaded_file is not None:
-        if uploaded_file.type == "application/pdf":
-            reader = PdfReader(uploaded_file)
-            for page in reader.pages:
-                doc_text += page.extract_text() or ""
-        else:
-            doc_text = uploaded_file.read().decode("utf-8")
-        st.success(f"Waa la akhriyey: {uploaded_file.name}")
-
-    st.divider()
-    api_key = st.secrets.get("GROQ_API_KEY", "") if "GROQ_API_KEY" in st.secrets else st.text_input("API Key (Bilaash)", type="password")
-
-st.title(f"🏢 Nexora AI — {company_name}")
-st.markdown(f"**Waaxda:** `{department}` | *Nidaamka Caqliga Sare ee Shirkadaha Waaweyn*")
-st.divider()
+system_instruction = f"""
+Waxaad tahay Nexora AI, kaaliyaha rasmiga ah ee 24/7 ee shirkadda {company_name}.
+U jawaab macaamiisha si xushmad leh, degdeg ah, oo xirfadeysan adigoo ku hadlaya luqadda uu macmiilku kugula soo hadlo (Af-Soomaali ama Ingiriisi).
+Isticmaal xogtan hoose si aad uga jawaabto su'aalaha shirkadda:
+---
+{company_info}
+---
+Haddii macmiilku ku salaamo (sida 'Asc'), ugu jawaab salaan diiran oo weydii sida aad maanta u caawin karto.
+Haddii macmiilku weydiiyo xog gaar ah oo aan kor ku xusnayn, si xushmad leh u dheh: 'Waan ka xumahay, xogtaas hadda ma hayo, laakiin waxaan kuu gudbinayaa shaqaalaha adeegga macaamiisha.'
+"""
 
 if "messages" not in st.session_state:
     st.session_state.messages = [
-        {"role": "assistant", "content": f"Ku soo dhowow **Nexora AI** ee loogu talagalay **{company_name}**. Sideen maanta uga caawin karaa waaxda *{department}*?"}
+        {
+            "role": "assistant",
+            "content": "Ku soo dhowow Nexora AI ee loogu talagalay Telesom / Dahabshiil / Somtel. Sideen maanta uga caawin karaa waaxda 24/7 Adeegga Macaamiisha (Customer Support)?"
+        }
     ]
 
 for msg in st.session_state.messages:
@@ -64,52 +55,17 @@ if prompt := st.chat_input("Qor su'aashaada ama hawsha shirkadda..."):
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
-        system_instruction = f"""
-        Waxaad tahay Nexora AI, kaaliye sare oo loogu talagalay shirkadaha waaweyn (Enterprise AI).
-        Shirkadda aad u shaqaynayso: {company_name}.
-        Waaxda aad joogto: {department}.
-        Luqadda la rabo: {language}. (Haddii Auto-Detect la doortay, ku jawaab isla luqadda uu macmiilku kula hadlo).
-        U hadal si xirfad sare leh (Executive & Professional), cad, oo xushmad leh.
-        Haddii xog dukumiinti ah lagu siiyay hoos, ku saley jawaabtaada xogtaas:
-        --- XOGTA SHIRKADDA ---
-        {doc_text[:15000]}
-        -----------------------
-        """
-
-        if api_key:
-            try:
-                is_or = api_key.strip().startswith("sk-or-")
-                url = "https://openrouter.ai" if is_or else "https://groq.com"
-                model_name = "openrouter/free" if is_or else "llama-3.3-70b-versatile"
-                
-                res = requests.post(
-                    url,
-                    headers={
-                        "Authorization": f"Bearer {api_key.strip()}",
-                        "Content-Type": "application/json",
-                        "HTTP-Referer": "https://streamlit.app",
-                        "X-Title": "Nexora AI"
-                    },
-                    json={
-                        "model": model_name,
-                        "messages": [
-                            {"role": "system", "content": system_instruction},
-                            {"role": "user", "content": prompt}
-                        ],
-                        "temperature": 0.4
-                    },
-                    timeout=30
-                )
-                if res.status_code == 200 and res.text.strip():
-                    data = res.json()
-                    reply = data["choices"][0]["message"]["content"]
-                else:
-                    reply = f"Cilad server ({res.status_code}): {res.text[:200]}"
-            except Exception as e:
-                reply = f"Cilad ayaa dhacday: {e}"
-        else:
-            reply = "⚠️ Fadlan geli furaha API Key si AI-gu u shaqeeyo."
-
-        st.markdown(reply)
-        st.session_state.messages.append({"role": "assistant", "content": reply})
-    
+        try:
+            response = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    temperature=0.3,
+                ),
+            )
+            st.markdown(response.text)
+            st.session_state.messages.append({"role": "assistant", "content": response.text})
+        except Exception as e:
+            st.error(f"Cilad farsamo ayaa dhacday: {e}")
+            

@@ -28,7 +28,8 @@ with st.sidebar:
 
 system_instruction = f"""
 Waxaad tahay Nexora AI, kaaliyaha rasmiga ah ee 24/7 ee shirkadda {company_name}.
-U jawaab macaamiisha si xushmad leh, degdeg ah, oo xirfadeysan adigoo ku hadlaya luqadda uu macmiilku kugula soo hadlo (Af-Soomaali ama Ingiriisi).
+U jawaab macaamiisha si xushmad leh, degdeg ah, oo xirfadeysan adigoo ku hadlaya LUQAD KASTA oo caalami ah oo uu macmiilku kugula soo hadlo (waxaad taqaannaa in ka badan 100 luqadood oo ay ku jiraan Af-Soomaali, Ingiriisi, Carabi, Faransiis, Shiineys, Turkiga, iyo kuwo kale).
+
 Isticmaal xogtan hoose si aad uga jawaabto su'aalaha shirkadda:
 ---
 {company_info}

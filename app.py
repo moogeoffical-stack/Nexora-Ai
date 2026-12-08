@@ -78,14 +78,17 @@ if prompt := st.chat_input("Qor su'aashaada ama hawsha shirkadda..."):
 
         if api_key:
             try:
-                url = "https://openrouter.ai" if api_key.startswith("sk-or-") else "https://groq.com"
-                model_name = "meta-llama/llama-3.3-70b-instruct:free" if api_key.startswith("sk-or-") else "llama-3.3-70b-versatile"
+                is_or = api_key.strip().startswith("sk-or-")
+                url = "https://openrouter.ai" if is_or else "https://groq.com"
+                model_name = "openrouter/free" if is_or else "llama-3.3-70b-versatile"
                 
                 res = requests.post(
                     url,
                     headers={
                         "Authorization": f"Bearer {api_key.strip()}",
-                        "Content-Type": "application/json"
+                        "Content-Type": "application/json",
+                        "HTTP-Referer": "https://streamlit.app",
+                        "X-Title": "Nexora AI"
                     },
                     json={
                         "model": model_name,
@@ -97,11 +100,11 @@ if prompt := st.chat_input("Qor su'aashaada ama hawsha shirkadda..."):
                     },
                     timeout=30
                 )
-                data = res.json()
-                if "choices" in data:
+                if res.status_code == 200 and res.text.strip():
+                    data = res.json()
                     reply = data["choices"][0]["message"]["content"]
                 else:
-                    reply = f"Cilad: {data}"
+                    reply = f"Cilad server ({res.status_code}): {res.text[:200]}"
             except Exception as e:
                 reply = f"Cilad ayaa dhacday: {e}"
         else:
@@ -109,4 +112,4 @@ if prompt := st.chat_input("Qor su'aashaada ama hawsha shirkadda..."):
 
         st.markdown(reply)
         st.session_state.messages.append({"role": "assistant", "content": reply})
-        
+    

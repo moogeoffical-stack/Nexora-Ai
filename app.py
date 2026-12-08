@@ -1,7 +1,6 @@
 import os
 import streamlit as st
-from google import genai
-from google.genai import types
+from groq import Groq
 from pypdf import PdfReader
 
 st.set_page_config(
@@ -9,13 +8,6 @@ st.set_page_config(
     page_icon="🏢",
     layout="wide"
 )
-
-st.markdown("""
-    <style>
-    .main-header {font-size: 2.2rem; font-weight: 700; color: #0F172A;}
-    .sub-header {font-size: 1.1rem; color: #475569; margin-bottom: 1.5rem;}
-    </style>
-""", unsafe_allow_html=True)
 
 with st.sidebar:
     st.title("🏢 Nexora AI")
@@ -51,10 +43,11 @@ with st.sidebar:
         st.success(f"Waa la akhriyey: {uploaded_file.name}")
 
     st.divider()
-    api_key = os.environ.get("GEMINI_API_KEY") or st.text_input("GEMINI_API_KEY (Bilaash)", type="password")
+    api_key = st.secrets.get("GROQ_API_KEY", "") if "GROQ_API_KEY" in st.secrets else st.text_input("GROQ_API_KEY (Bilaash)", type="password")
 
-st.markdown(f'<div class="main-header">Nexora AI — {company_name}</div>', unsafe_allow_html=True)
-st.markdown(f'<div class="sub-header">Waaxda: <b>{department}</b> | Nidaamka Caqliga Sare ee Shirkadaha Waaweyn</div>', unsafe_allow_html=True)
+st.title(f"🏢 Nexora AI — {company_name}")
+st.markdown(f"**Waaxda:** `{department}` | *Nidaamka Caqliga Sare ee Shirkadaha Waaweyn*")
+st.divider()
 
 if "messages" not in st.session_state:
     st.session_state.messages = [
@@ -85,25 +78,21 @@ if prompt := st.chat_input("Qor su'aashaada ama hawsha shirkadda..."):
 
         if api_key:
             try:
-                client = genai.Client(api_key=api_key)
-                response = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction,
-                        temperature=0.4,
-                    )
+                client = Groq(api_key=api_key)
+                chat_completion = client.chat.completions.create(
+                    messages=[
+                        {"role": "system", "content": system_instruction},
+                        {"role": "user", "content": prompt}
+                    ],
+                    model="llama-3.3-70b-versatile",
+                    temperature=0.4,
                 )
-                reply = response.text
+                reply = chat_completion.choices[0].message.content
             except Exception as e:
-                reply = f"Cilad ayaa dhacday markii la wacayey Gemini API: {e}"
+                reply = f"Cilad ayaa dhacday: {e}"
         else:
-            reply = (
-                f"**[Nexora AI — Demo Mode]**\n\n"
-                f"Waan helay codsigaaga ku saabsan **'{prompt}'** ee waaxda **{department}** ({company_name}).\n\n"
-                f"💡 *Fiiro gaar ah: Si aad u hesho jawaabaha AI-ga oo buuxa, geli furahaaga bilaashka ah ee `GEMINI_API_KEY` dhinaca bidix (Sidebar).*"
-            )
+            reply = "⚠️ Fadlan geli furaha `GROQ_API_KEY` si AI-gu u shaqeeyo."
 
         st.markdown(reply)
         st.session_state.messages.append({"role": "assistant", "content": reply})
-  
+    

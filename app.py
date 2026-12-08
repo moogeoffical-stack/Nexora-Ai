@@ -68,4 +68,5 @@ if prompt := st.chat_input("Qor su'aashaada ama hawsha shirkadda..."):
             st.session_state.messages.append({"role": "assistant", "content": response.text})
         except Exception as e:
             st.error(f"Cilad farsamo ayaa dhacday: {e}")
+
             

@@ -1,6 +1,6 @@
 import os
+import requests
 import streamlit as st
-from groq import Groq
 from pypdf import PdfReader
 
 st.set_page_config(
@@ -26,7 +26,7 @@ with st.sidebar:
         ]
     )
 
-    language = st.radio("Luqadda Jawaabta (Language)", ["Af-Soomaali & English", "Af-Soomaali Kaliya", "English Only"])
+    language = st.radio("Luqadda Jawaabta (Language)", ["Auto-Detect (Luqad Kasta)", "Af-Soomaali & English", "Af-Soomaali Kaliya", "English Only"])
 
     st.divider()
     st.subheader("📄 Xogta Shirkadda (Upload Docs)")
@@ -43,7 +43,7 @@ with st.sidebar:
         st.success(f"Waa la akhriyey: {uploaded_file.name}")
 
     st.divider()
-    api_key = st.secrets.get("GROQ_API_KEY", "") if "GROQ_API_KEY" in st.secrets else st.text_input("GROQ_API_KEY (Bilaash)", type="password")
+    api_key = st.secrets.get("GROQ_API_KEY", "") if "GROQ_API_KEY" in st.secrets else st.text_input("API Key (Bilaash)", type="password")
 
 st.title(f"🏢 Nexora AI — {company_name}")
 st.markdown(f"**Waaxda:** `{department}` | *Nidaamka Caqliga Sare ee Shirkadaha Waaweyn*")
@@ -68,7 +68,7 @@ if prompt := st.chat_input("Qor su'aashaada ama hawsha shirkadda..."):
         Waxaad tahay Nexora AI, kaaliye sare oo loogu talagalay shirkadaha waaweyn (Enterprise AI).
         Shirkadda aad u shaqaynayso: {company_name}.
         Waaxda aad joogto: {department}.
-        Luqadda la rabo: {language}.
+        Luqadda la rabo: {language}. (Haddii Auto-Detect la doortay, ku jawaab isla luqadda uu macmiilku kula hadlo).
         U hadal si xirfad sare leh (Executive & Professional), cad, oo xushmad leh.
         Haddii xog dukumiinti ah lagu siiyay hoos, ku saley jawaabtaada xogtaas:
         --- XOGTA SHIRKADDA ---
@@ -78,21 +78,35 @@ if prompt := st.chat_input("Qor su'aashaada ama hawsha shirkadda..."):
 
         if api_key:
             try:
-                client = Groq(api_key=api_key)
-                chat_completion = client.chat.completions.create(
-                    messages=[
-                        {"role": "system", "content": system_instruction},
-                        {"role": "user", "content": prompt}
-                    ],
-                    model="llama-3.3-70b-versatile",
-                    temperature=0.4,
+                url = "https://openrouter.ai" if api_key.startswith("sk-or-") else "https://groq.com"
+                model_name = "meta-llama/llama-3.3-70b-instruct:free" if api_key.startswith("sk-or-") else "llama-3.3-70b-versatile"
+                
+                res = requests.post(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {api_key.strip()}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": model_name,
+                        "messages": [
+                            {"role": "system", "content": system_instruction},
+                            {"role": "user", "content": prompt}
+                        ],
+                        "temperature": 0.4
+                    },
+                    timeout=30
                 )
-                reply = chat_completion.choices[0].message.content
+                data = res.json()
+                if "choices" in data:
+                    reply = data["choices"][0]["message"]["content"]
+                else:
+                    reply = f"Cilad: {data}"
             except Exception as e:
                 reply = f"Cilad ayaa dhacday: {e}"
         else:
-            reply = "⚠️ Fadlan geli furaha `GROQ_API_KEY` si AI-gu u shaqeeyo."
+            reply = "⚠️ Fadlan geli furaha API Key si AI-gu u shaqeeyo."
 
         st.markdown(reply)
         st.session_state.messages.append({"role": "assistant", "content": reply})
-    
+        

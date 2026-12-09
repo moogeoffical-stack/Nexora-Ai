@@ -9,7 +9,7 @@ st.title("🤖 Nexora AI - Adeegga Macaamiisha")
 api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key)
 
-system_instruction = """
+
 system_instruction = """
 Waxaad tahay Nexora AI, nidaamka casriga ah ee adeegga macaamiisha (Universal Enterprise Customer Support AI) ee u adeega shirkadaha gudaha iyo kuwa caalamiga ahba 24/7.
 
@@ -21,15 +21,14 @@ Xeerarkaaga muhiimka ah:
 5. Amniga: Waligaa ha weydiinin macmiilka lambarka sirta ah (PIN/Password), kana fogow ka sheekaynta siyaasadda.
 """
 
-"""
 
 if "messages" not in st.session_state:
     st.session_state.messages = [
         {
             "role": "assistant",
             "content": (
-                "Ku soo dhowow Nexora AI ee loogu talagalay Telesom /"
-                " Dahabshiil / Somtel. Sideen maanta kugu caawin karaa?"
+                "Ku soo dhowow Nexora AI — Kaaliyaha Caalamiga ah ee Adeegga Macaamiisha (24/7). Sideen maanta kugu caawin karaa? / Welcome to Nexora AI Enterprise Support. How can I assist you today?"
+                
             ),
         }
     ]

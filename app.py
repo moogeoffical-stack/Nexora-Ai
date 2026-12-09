@@ -42,7 +42,8 @@ if prompt := st.chat_input("Qor su'aashaada ama hawsha shirkadda..."):
 
             def stream_response():
                 response = client.models.generate_content_stream(
-                    model="gemini-2.0-flash",
+                    model = "gemini-2.5-flash",
+                    
                     contents=[prompt],
                     config=types.GenerateContentConfig(
                         system_instruction=system_instruction,

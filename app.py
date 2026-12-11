@@ -65,4 +65,5 @@ if prompt := st.chat_input("Ask a question or test a customer support scenario..
             )
         except Exception as e:
             st.error(f"Cilad ayaa dhacday: {e}")
-                                            
+
+    

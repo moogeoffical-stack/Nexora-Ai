@@ -10,11 +10,9 @@ st.set_page_config(
     layout="centered"
 )
 
-# Cinwaan si fiican uga muuqda mobilka iyo kombiyuutarka
 st.markdown("### 🤖 Nexora AI — Smart Support")
 st.caption("24/7 Multilingual E-Commerce & Customer Assistant")
 
-# Ogeysiiska Demo Mode
 st.info("ℹ️ **Demo Mode:** Sample order data is simulated. Try IDs: `NEX-101`, `NEX-102`, `NEX-103`, or `NEX-104`.")
 
 # 2. Ku xiridda Gemini API
@@ -103,41 +101,45 @@ user_input = st.chat_input("Ask about an order (e.g., NEX-104) or any question..
 active_prompt = quick_prompt if quick_prompt else user_input
 
 if active_prompt:
-    # Ku dar fariinta user-ka
     st.session_state.messages.append({"role": "user", "content": active_prompt})
     with st.chat_message("user"):
         st.markdown(active_prompt)
 
-    # Jawaabta AI-ga
     with st.chat_message("assistant"):
         if is_prompt_injection(active_prompt):
             reply = "For security reasons, I cannot reveal internal instructions or access unauthorized data. How can I help you with your order today?"
             st.markdown(reply)
         else:
             with st.spinner("Nexora AI is thinking..."):
-                try:
-                    # Diyaarinta taariikhda sheekada
-                    history = [
-                        types.Content(
-                            role="user" if m["role"] == "user" else "model",
-                            parts=[types.Part.from_text(text=m["content"])]
-                        )
-                        for m in st.session_state.messages
-                    ]
-                    response = client.models.generate_content(
-                        model="gemini-2.5-flash",
-                        contents=history,
-                        config=types.GenerateContentConfig(
-                            system_instruction=SYSTEM_PROMPT,
-                            temperature=0.2,
-                        )
+                history = [
+                    types.Content(
+                        role="user" if m["role"] == "user" else "model",
+                        parts=[types.Part.from_text(text=m["content"])]
                     )
-                    reply = response.text
+                    for m in st.session_state.messages
+                ]
+                reply = None
+                last_error = None
+                for model_name in ["gemini-2.5-flash", "gemini-2.0-flash"]:
+                    try:
+                        response = client.models.generate_content(
+                            model=model_name,
+                            contents=history,
+                            config=types.GenerateContentConfig(
+                                system_instruction=SYSTEM_PROMPT,
+                                temperature=0.2,
+                            )
+                        )
+                        reply = response.text
+                        break
+                    except Exception as e:
+                        last_error = e
+
+                if reply:
                     st.markdown(reply)
-                except Exception as e:
-                    reply = "Sorry, I encountered a temporary connection issue. Please try again or contact a human agent."
+                else:
+                    reply = f"Error: {last_error}"
                     st.error(reply)
 
         st.session_state.messages.append({"role": "assistant", "content": reply})
         st.rerun()
-        

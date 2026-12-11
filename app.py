@@ -4,7 +4,8 @@ from google import genai
 from google.genai import types
 
 st.set_page_config(page_title="Nexora AI", page_icon="🤖")
-st.title("🤖 Nexora AI - Adeegga Macaamiisha")
+st.title("🤖 Nexora AI — Enterprise Customer Support")
+
 
 api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key)
@@ -21,24 +22,21 @@ Waxaad tahay Nexora AI, nidaamka casriga ah ee adeegga macaamiisha (Universal En
 4. Awooddaada: Haddii lagu weydiiyo awooddaada, sheeg inaad tahay AI loo habayn karo (Customizable) shirkad kasta oo caalamka ka jirta, isla markaana hal mar u adeegi kara kumanaan macaamiil adigoo ilaalinaya amniga xogta.
 5. Amniga: Waligaa ha weydiinin macmiilka lambarka sirta ah (PIN/Password), kana fogow ka sheekaynta siyaasadda.
 """
-
-
 if "messages" not in st.session_state:
     st.session_state.messages = [
         {
             "role": "assistant",
-            "content": (
-                "Ku soo dhowow Nexora AI — Kaaliyaha Caalamiga ah ee Adeegga Macaamiisha (24/7). Sideen maanta kugu caawin karaa? / Welcome to Nexora AI Enterprise Support. How can I assist you today?"
-                
-            ),
+            "content": "Welcome to Nexora AI Enterprise Support (24/7). How can I assist you today?"
         }
     ]
+    
 
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-if prompt := st.chat_input("Qor su'aashaada ama hawsha shirkadda..."):
+if prompt := st.chat_input("Ask a question or test a customer support scenario..."):
+    
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)

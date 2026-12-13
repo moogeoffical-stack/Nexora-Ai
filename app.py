@@ -10,7 +10,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# 2. Qurxinta Naqshadda & Qarinta Astaamaha Streamlit (Custom CSS)
+# 2. Qurxinta Naqshadda, Qarinta Astaamaha Streamlit & Keep-Alive Script
 st.markdown("""
     <style>
     /* Qarinta badhanka hoose ee 'Manage app' iyo menu-ga sare */
@@ -48,6 +48,13 @@ st.markdown("""
         margin-bottom: 20px;
     }
     </style>
+
+    <script>
+        // Keep-alive: Wuxuu bogga u dirayaa dhaqdhaqaaq 4-tii daqiiqaba mar marka uu furan yahay
+        setInterval(function() {
+            fetch(window.location.href);
+        }, 240000);
+    </script>
 """, unsafe_allow_html=True)
 
 # 3. Madaxa Sare ee Barnaamijka (Logo + Cinwaanka)
@@ -194,5 +201,3 @@ if prompt:
     st.session_state.messages.append({"role": "assistant", "content": reply})
     with st.chat_message("assistant"):
         st.markdown(reply)
-
-        

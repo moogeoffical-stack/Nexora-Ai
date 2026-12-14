@@ -1,8 +1,175 @@
 import os
 import re
 import streamlit as st
-from google import genai
-from google.genai import types
+# =========================================================
+# 4. DESIGN (NEX 102 ULTRA-MODERN ENTERPRISE UI)
+# =========================================================
+
+st.markdown(
+    """
+    <style>
+    @import url('https://googleapis.com');
+
+    html, body, [class*="css"] {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    .stApp {
+        background: radial-gradient(circle at 15% 15%, #112a4a 0%, #07101f 45%, #030712 100%);
+        color: #f8fafc;
+    }
+
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #091324 0%, #050b14 100%);
+        border-right: 1px solid rgba(56, 189, 248, 0.2);
+    }
+
+    .nexora-hero {
+        background: linear-gradient(135deg, rgba(15, 38, 68, 0.95) 0%, rgba(12, 74, 110, 0.88) 50%, rgba(30, 58, 138, 0.9) 100%);
+        padding: 36px 32px;
+        border-radius: 24px;
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        margin-bottom: 26px;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .nex-top-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 16px;
+    }
+
+    .nex-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(56, 189, 248, 0.2);
+        color: #7dd3fc;
+        border: 1px solid rgba(56, 189, 248, 0.5);
+        padding: 6px 14px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+    }
+
+    .nex-badge-live {
+        background: rgba(16, 185, 129, 0.2);
+        color: #6ee7b7;
+        border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+
+    .nexora-title {
+        font-size: 40px;
+        font-weight: 800;
+        background: linear-gradient(90deg, #ffffff 0%, #bae6fd 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        letter-spacing: -0.8px;
+        margin-bottom: 8px;
+    }
+
+    .nexora-subtitle {
+        color: #e0f2fe;
+        font-size: 16px;
+        line-height: 1.6;
+        max-width: 780px;
+        margin-bottom: 24px;
+    }
+
+    .nex-stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 14px;
+    }
+
+    .nex-stat-card {
+        background: rgba(6, 14, 28, 0.72);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(125, 211, 252, 0.25);
+        border-radius: 16px;
+        padding: 16px 18px;
+        transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .nex-stat-card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(56, 189, 248, 0.65);
+    }
+
+    .nex-stat-value {
+        font-size: 20px;
+        font-weight: 800;
+        color: #38bdf8;
+    }
+
+    .nex-stat-label {
+        font-size: 13px;
+        color: #cbd5e1;
+        margin-top: 4px;
+    }
+
+    div.stButton > button {
+        background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+        color: #ffffff;
+        border: 1px solid rgba(125, 211, 252, 0.35);
+        border-radius: 12px;
+        font-weight: 700;
+        padding: 0.6rem 1.2rem;
+        box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+        transition: all 0.2s ease;
+    }
+
+    div.stButton > button:hover {
+        background: linear-gradient(135deg, #0369a1 0%, #1d4ed8 100%);
+        box-shadow: 0 8px 25px rgba(2, 132, 199, 0.55);
+        transform: translateY(-1px);
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+# =========================================================
+# 5. HEADER & NEX 102 SHOWCASE
+# =========================================================
+
+st.markdown(
+    """
+    <div class="nexora-hero">
+        <div class="nex-top-bar">
+            <span class="nex-badge">✨ NEX 102 • ENTERPRISE AI</span>
+            <span class="nex-badge nex-badge-live">● SYSTEM ONLINE</span>
+        </div>
+        <div class="nexora-title">🤖 Nexora AI</div>
+        <div class="nexora-subtitle">
+            Universal Multilingual Enterprise Customer Support — Nidaamka caqliga macmalka ah ee ganacsigaaga u adeegaya 24/7, kuna hadla Af-Soomaali, English, Carabi, iyo 100+ luqadood.
+        </div>
+        <div class="nex-stats-grid">
+            <div class="nex-stat-card">
+                <div class="nex-stat-value">⚡ NEX 102</div>
+                <div class="nex-stat-label">Enterprise Neural Engine</div>
+            </div>
+            <div class="nex-stat-card">
+                <div class="nex-stat-value">🌍 100+ Luqadood</div>
+                <div class="nex-stat-label">Somali & Global Fluency</div>
+            </div>
+            <div class="nex-stat-card">
+                <div class="nex-stat-value">🛡️ 24/7 Active</div>
+                <div class="nex-stat-label">Jawaabo Degdeg ah & Sugan</div>
+            </div>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
 from supabase import create_client
 
 

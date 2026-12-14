@@ -799,7 +799,7 @@ with st.expander("Create Customer Conversation"):
                 "Tusaale: name@domain.com"
             )
 
-        else:
+              else:
             try:
                 new_conversation = create_conversation(
                     company_id,
@@ -811,9 +811,14 @@ with st.expander("Create Customer Conversation"):
                     st.session_state.conversation_id = (
                         new_conversation["id"]
                     )
-
                     st.success("Conversation waa la sameeyay.")
                     st.rerun()
 
                 else:
                     st.error("Conversation lama samayn.")
+
+            except Exception as e:
+                st.error(f"Khalad ayaa dhacay: {e}")
+        
+
+    

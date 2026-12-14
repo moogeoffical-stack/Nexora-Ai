@@ -5,6 +5,7 @@ from google import genai
 from google.genai import types
 from supabase import create_client
 
+
 # =========================================================
 # 1. PAGE SETTINGS
 # =========================================================
@@ -16,8 +17,9 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+
 # =========================================================
-# 2. CONFIGURATION
+# 2. SECRET MANAGEMENT
 # =========================================================
 
 def get_secret(name, default=None):
@@ -27,6 +29,7 @@ def get_secret(name, default=None):
             return value
     except Exception:
         pass
+
     return os.getenv(name, default)
 
 
@@ -35,115 +38,57 @@ SUPABASE_KEY = get_secret("SUPABASE_ANON_KEY") or get_secret("SUPABASE_KEY")
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
 GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-2.5-flash")
 
-SYSTEM_INSTRUCTION = """
-You are Nexora AI, a professional multilingual customer support assistant.
-
-Rules:
-1. Reply in the same language used by the customer.
-2. Support Somali and English, as well as other languages.
-3. Be polite, clear, helpful, and professional.
-4. Never invent order information, company policies, prices, or tracking updates.
-5. Never claim that you have contacted a human agent or completed an action unless the system confirms it.
-6. If you do not know an answer, explain that clearly and recommend contacting the company's support team.
-7. Protect customer privacy. Do not request passwords, payment card details, or sensitive credentials.
-8. Keep answers concise and easy to understand.
-"""
 
 # =========================================================
 # 3. SESSION STATE
 # =========================================================
 
-DEFAULT_STATE = {
+defaults = {
     "supabase": None,
     "gemini": None,
     "user": None,
-    "active_company_id": None,
-    "active_conversation_id": None,
+    "company_id": None,
+    "conversation_id": None,
 }
 
-for key, value in DEFAULT_STATE.items():
+for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
 
 
 # =========================================================
-# 4. CLIENT CONNECTIONS
-# =========================================================
-
-def initialize_supabase():
-    if st.session_state.supabase is not None:
-        return st.session_state.supabase
-
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        return None
-
-    try:
-        client = create_client(SUPABASE_URL, SUPABASE_KEY)
-        st.session_state.supabase = client
-        return client
-    except Exception as error:
-        st.error(f"Supabase connection failed: {error}")
-        return None
-
-
-def initialize_gemini():
-    if st.session_state.gemini is not None:
-        return st.session_state.gemini
-
-    if not GEMINI_API_KEY:
-        return None
-
-    try:
-        client = genai.Client(api_key=GEMINI_API_KEY)
-        st.session_state.gemini = client
-        return client
-    except Exception as error:
-        st.error(f"AI connection failed: {error}")
-        return None
-
-
-# =========================================================
-# 5. DESIGN
+# 4. DESIGN
 # =========================================================
 
 st.markdown(
     """
     <style>
     .stApp {
-        background: #07111f;
-        color: #f1f5f9;
+        background-color: #08111f;
+        color: #f8fafc;
     }
 
     [data-testid="stSidebar"] {
-        background: #0d1b2d;
+        background-color: #101c2e;
     }
 
     .nexora-header {
-        padding: 22px;
-        border: 1px solid #1e3a5f;
+        background: linear-gradient(135deg, #10243e, #123c63);
+        padding: 25px;
         border-radius: 16px;
-        background: linear-gradient(135deg, #10243d, #0b1728);
+        border: 1px solid #24527a;
         margin-bottom: 20px;
     }
 
     .nexora-title {
-        color: #60a5fa;
-        font-size: 30px;
+        font-size: 32px;
         font-weight: 800;
-        margin-bottom: 5px;
+        color: white;
     }
 
     .nexora-subtitle {
-        color: #cbd5e1;
-        font-size: 14px;
-    }
-
-    .nexora-card {
-        background: #10243d;
-        padding: 16px;
-        border: 1px solid #1e3a5f;
-        border-radius: 12px;
-        margin-bottom: 12px;
+        color: #bfdbfe;
+        font-size: 15px;
     }
 
     div.stButton > button {
@@ -154,6 +99,11 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+
+# =========================================================
+# 5. HEADER
+# =========================================================
 
 st.markdown(
     """
@@ -169,7 +119,7 @@ st.markdown(
 
 
 # =========================================================
-# 6. CHECK CONFIGURATION
+# 6. CHECK SECRETS
 # =========================================================
 
 missing = []
@@ -184,63 +134,68 @@ if not GEMINI_API_KEY:
     missing.append("GEMINI_API_KEY")
 
 if missing:
-    st.error("Missing required Streamlit Secrets: " + ", ".join(missing))
-    st.info(
-        "Ku dar furayaasha saxda ah qaybta App settings → Secrets "
-        "ee Streamlit Cloud."
-    )
-    st.stop()
+    st.error("Secrets-ka soo socda ayaa maqan:")
+    for item in missing:
+        st.write(f"- {item}")
 
-supabase = initialize_supabase()
-gemini = initialize_gemini()
-
-if supabase is None or gemini is None:
-    st.error("Adeegyada Nexora AI lama xiriirin karin.")
     st.stop()
 
 
 # =========================================================
-# 7. AUTHENTICATION
+# 7. INITIALIZE CLIENTS
 # =========================================================
 
-def get_user_id(user):
-    if user is None:
-        return None
+try:
+    if st.session_state.supabase is None:
+        st.session_state.supabase = create_client(
+            SUPABASE_URL,
+            SUPABASE_KEY,
+        )
 
-    if isinstance(user, dict):
-        return user.get("id")
+    if st.session_state.gemini is None:
+        st.session_state.gemini = genai.Client(
+            api_key=GEMINI_API_KEY
+        )
 
-    return getattr(user, "id", None)
+except Exception as error:
+    st.error("Xiriirka adeegyada Nexora AI wuu fashilmay.")
+    st.caption(str(error))
+    st.stop()
 
+
+supabase = st.session_state.supabase
+gemini = st.session_state.gemini
+
+
+# =========================================================
+# 8. AUTHENTICATION FUNCTIONS
+# =========================================================
 
 def login_user(email, password):
     response = supabase.auth.sign_in_with_password(
         {
-            "email": email.strip(),
+            "email": email,
             "password": password,
         }
     )
 
-    if response.user is None:
-        raise ValueError("Login failed. Hubi email-ka iyo password-ka.")
+    if response.user:
+        st.session_state.user = response.user
+        return True
 
-    st.session_state.user = response.user
-    st.session_state.active_company_id = None
-    st.session_state.active_conversation_id = None
+    return False
 
 
 def register_user(email, password):
     response = supabase.auth.sign_up(
         {
-            "email": email.strip(),
+            "email": email,
             "password": password,
         }
     )
 
     if response.session and response.user:
         st.session_state.user = response.user
-        st.session_state.active_company_id = None
-        st.session_state.active_conversation_id = None
         return True
 
     return False
@@ -249,55 +204,58 @@ def register_user(email, password):
 def logout_user():
     try:
         supabase.auth.sign_out()
-    except Exception:
-        pass
+    finally:
+        st.session_state.user = None
+        st.session_state.company_id = None
+        st.session_state.conversation_id = None
 
-    st.session_state.user = None
-    st.session_state.active_company_id = None
-    st.session_state.active_conversation_id = None
-    st.rerun()
 
+# =========================================================
+# 9. LOGIN AND SIGNUP SCREEN
+# =========================================================
 
 if st.session_state.user is None:
 
-    login_tab, signup_tab = st.tabs(["Login", "Create Account"])
+    login_tab, signup_tab = st.tabs(
+        ["Login", "Create Account"]
+    )
 
     with login_tab:
         st.subheader("Welcome Back")
 
         with st.form("login_form"):
-            email = st.text_input("Email address")
-            password = st.text_input("Password", type="password")
+            email = st.text_input("Email Address")
+            password = st.text_input(
+                "Password",
+                type="password",
+            )
+
             login_button = st.form_submit_button(
                 "Login",
                 use_container_width=True,
             )
 
         if login_button:
-            if not email.strip() or not password:
-                st.warning("Fadlan geli email iyo password.")
-            else:
-                try:
-                    login_user(email, password)
-                    st.success("Login successful.")
+            try:
+                if not email.strip() or not password:
+                    st.warning("Geli email iyo password.")
+                else:
+                    login_user(email.strip(), password)
+                    st.success("Login successful!")
                     st.rerun()
-                except Exception:
-                    st.error(
-                        "Login waa fashilmay. Hubi email-ka, password-ka "
-                        "iyo xiriirka Supabase."
-                    )
+
+            except Exception:
+                st.error(
+                    "Login ma suuragelin. Hubi email-ka iyo password-ka."
+                )
 
     with signup_tab:
         st.subheader("Create Your Account")
 
         with st.form("signup_form"):
-            new_email = st.text_input("Business email")
+            new_email = st.text_input("Email Address")
             new_password = st.text_input(
-                "Create password",
-                type="password",
-            )
-            confirm_password = st.text_input(
-                "Confirm password",
+                "Create Password",
                 type="password",
             )
 
@@ -307,63 +265,36 @@ if st.session_state.user is None:
             )
 
         if signup_button:
-            if not new_email.strip() or not new_password:
-                st.warning("Fadlan buuxi dhammaan meelaha.")
-            elif new_password != confirm_password:
-                st.warning("Labada password isma laha.")
-            elif len(new_password) < 8:
-                st.warning("Password-ku waa inuu ugu yaraan 8 xaraf noqdaa.")
-            else:
-                try:
-                    logged_in = register_user(
-                        new_email,
+            try:
+                if not new_email.strip() or len(new_password) < 6:
+                    st.warning(
+                        "Geli email sax ah iyo password ugu yaraan 6 xaraf ah."
+                    )
+                else:
+                    registered = register_user(
+                        new_email.strip(),
                         new_password,
                     )
 
-                    if logged_in:
+                    if registered:
                         st.success("Account-ka waa la sameeyay.")
                         st.rerun()
                     else:
-                        st.success(
-                            "Account-ka waa la sameeyay. "
-                            "Fadlan email-kaaga xaqiiji, kadib login samee."
+                        st.info(
+                            "Hubi email-kaaga si aad account-ka u xaqiijiso, "
+                            "kadibna login samee."
                         )
 
-                except Exception:
-                    st.error(
-                        "Account lama samayn karin. "
-                        "Hubi email-ka ama isku day mar kale."
-                    )
+            except Exception:
+                st.error(
+                    "Account-ka lama samayn. Hubi email-ka iyo password-ka."
+                )
 
     st.stop()
 
 
 # =========================================================
-# 8. USER INFORMATION
-# =========================================================
-
-user_id = get_user_id(st.session_state.user)
-
-if not user_id:
-    st.error("User ID lama helin. Fadlan mar kale login samee.")
-    logout_user()
-    st.stop()
-
-with st.sidebar:
-    st.subheader("Nexora AI")
-    st.caption("Enterprise Workspace")
-
-    st.write("Account:")
-    st.caption(
-        getattr(st.session_state.user, "email", "Authenticated user")
-    )
-
-    if st.button("Logout", use_container_width=True):
-        logout_user()
-
-
-# =========================================================
-# 9. COMPANY MANAGEMENT
+# 10. COMPANY DATABASE FUNCTIONS
 # =========================================================
 
 def load_companies():
@@ -378,117 +309,49 @@ def load_companies():
 
 
 def create_company(company_name):
-    company_name = company_name.strip()
-
-    if not company_name:
-        raise ValueError("Company name is required.")
+    user_id = st.session_state.user.id
 
     response = (
         supabase.table("companies")
         .insert(
             {
-                "name": company_name,
+                "name": company_name.strip(),
                 "owner_user_id": user_id,
             }
         )
-        .select("id, name")
         .execute()
     )
 
-    if not response.data:
-        raise RuntimeError("Company lama abuuri karin.")
-
-    company = response.data[0]
-
-    # SQL trigger-kaaga ayaa si otomaatig ah owner-ka
-    # ugu daraya company_members table-ka.
-    return company
-
-
-st.subheader("Company Workspace")
-
-try:
-    companies = load_companies()
-except Exception:
-    st.error(
-        "Shirkadaha lama soo qaadi karin. "
-        "Hubi Supabase RLS policies iyo company membership."
-    )
-    st.stop()
-
-with st.expander("➕ Create a New Company"):
-    with st.form("create_company_form"):
-        company_name = st.text_input("Company name")
-        create_button = st.form_submit_button("Create Company")
-
-    if create_button:
-        try:
-            company = create_company(company_name)
-            st.session_state.active_company_id = company["id"]
-            st.session_state.active_conversation_id = None
-            st.success("Shirkadda waa la sameeyay.")
-            st.rerun()
-        except Exception as error:
-            st.error(f"Company creation failed: {error}")
-
-if not companies:
-    st.info(
-        "Weli shirkad kuma lihid workspace-kan. "
-        "Samee shirkaddaada koowaad."
-    )
-    st.stop()
-
-company_options = {
-    company["id"]: company
-    for company in companies
-}
-
-company_ids = list(company_options.keys())
-
-if st.session_state.active_company_id not in company_ids:
-    st.session_state.active_company_id = company_ids[0]
-
-selected_company = st.selectbox(
-    "Select Company",
-    options=company_ids,
-    index=company_ids.index(st.session_state.active_company_id),
-    format_func=lambda company_id: (
-        f"{company_options[company_id]['name']} "
-        f"· {company_id[:8]}"
-    ),
-)
-
-st.session_state.active_company_id = selected_company
-company_id = selected_company
-
-st.caption(
-    f"Active company: {company_options[company_id]['name']}"
-)
+    return response.data[0] if response.data else None
 
 
 # =========================================================
-# 10. CONVERSATION MANAGEMENT
+# 11. CONVERSATION FUNCTIONS
 # =========================================================
 
-def create_conversation(company_id, customer_name, customer_email):
+def create_conversation(
+    company_id,
+    customer_name,
+    customer_email=None,
+):
     response = (
         supabase.table("conversations")
         .insert(
             {
                 "company_id": company_id,
-                "customer_name": customer_name.strip() or None,
-                "customer_email": customer_email.strip() or None,
+                "customer_name": customer_name.strip(),
+                "customer_email": (
+                    customer_email.strip()
+                    if customer_email and customer_email.strip()
+                    else None
+                ),
                 "status": "open",
             }
         )
-        .select("id, company_id, status")
         .execute()
     )
 
-    if not response.data:
-        raise RuntimeError("Conversation lama abuuri karin.")
-
-    return response.data[0]
+    return response.data[0] if response.data else None
 
 
 def load_conversations(company_id):
@@ -506,27 +369,29 @@ def load_conversations(company_id):
     return response.data or []
 
 
+# =========================================================
+# 12. MESSAGE FUNCTIONS
+# =========================================================
+
 def load_messages(company_id, conversation_id):
     response = (
         supabase.table("messages")
-        .select("id, company_id, conversation_id, sender_role, content, created_at")
+        .select("id, sender_role, content, created_at")
         .eq("company_id", company_id)
         .eq("conversation_id", conversation_id)
-        .order("created_at", desc=False)
+        .order("created_at")
         .execute()
     )
 
     return response.data or []
 
 
-def save_message(company_id, conversation_id, sender_role, content):
-    if sender_role not in ("customer", "assistant", "agent"):
-        raise ValueError("Invalid sender role.")
-
-    if not content or not content.strip():
-        raise ValueError("Message cannot be empty.")
-
-    # company_id waa muhiim: SQL schema-gaagu NOT NULL ayuu ka dhigay.
+def save_message(
+    company_id,
+    conversation_id,
+    sender_role,
+    content,
+):
     response = (
         supabase.table("messages")
         .insert(
@@ -534,107 +399,43 @@ def save_message(company_id, conversation_id, sender_role, content):
                 "company_id": company_id,
                 "conversation_id": conversation_id,
                 "sender_role": sender_role,
-                "content": content.strip(),
+                "content": content,
             }
         )
         .execute()
     )
 
-    return response.data
+    return response.data[0] if response.data else None
 
 
 # =========================================================
-# 11. CREATE CUSTOMER CONVERSATION
+# 13. GEMINI AI RESPONSE
 # =========================================================
 
-with st.expander("➕ Start a New Customer Conversation"):
-    with st.form("new_conversation_form"):
-        customer_name = st.text_input("Customer name")
-        customer_email = st.text_input("Customer email")
+SYSTEM_INSTRUCTION = """
+You are Nexora AI, a professional multilingual
+enterprise customer support assistant.
 
-        start_button = st.form_submit_button(
-            "Start Conversation",
-            use_container_width=True,
-        )
+Your responsibilities:
+- Help customers politely and professionally.
+- Understand and respond in the customer's language.
+- Support Somali and English, as well as other languages.
+- Give clear, useful and accurate answers.
+- Ask short questions when information is missing.
+- Never invent order details, payments, refunds or tracking data.
+- Never claim that an action has been completed unless it has.
+- Never expose private company or customer information.
+- If you cannot solve an issue, explain that human support may be needed.
 
-    if start_button:
-        try:
-            conversation = create_conversation(
-                company_id,
-                customer_name,
-                customer_email,
-            )
-
-            st.session_state.active_conversation_id = conversation["id"]
-            st.success("Conversation cusub waa la sameeyay.")
-            st.rerun()
-
-        except Exception as error:
-            st.error(f"Conversation creation failed: {error}")
+Always communicate clearly and respectfully.
+"""
 
 
-# =========================================================
-# 12. CONVERSATION LIST
-# =========================================================
+def generate_ai_response(previous_messages, customer_message):
 
-try:
-    conversations = load_conversations(company_id)
-except Exception:
-    st.error("Conversations lama soo qaadi karin.")
-    st.stop()
-
-st.divider()
-st.subheader("Customer Conversations")
-
-if not conversations:
-    st.info("Weli customer conversation lama abuurin.")
-    st.stop()
-
-conversation_options = {
-    conversation["id"]: conversation
-    for conversation in conversations
-}
-
-conversation_ids = list(conversation_options.keys())
-
-if st.session_state.active_conversation_id not in conversation_ids:
-    st.session_state.active_conversation_id = conversation_ids[0]
-
-selected_conversation_id = st.selectbox(
-    "Choose a conversation",
-    options=conversation_ids,
-    index=conversation_ids.index(
-        st.session_state.active_conversation_id
-    ),
-    format_func=lambda conversation_id: (
-        f"{conversation_options[conversation_id].get('customer_name') or 'Customer'} "
-        f"· {conversation_options[conversation_id]['status']} "
-        f"· {conversation_id[:8]}"
-    ),
-)
-
-st.session_state.active_conversation_id = selected_conversation_id
-conversation_id = selected_conversation_id
-
-active_conversation = conversation_options[conversation_id]
-
-st.caption(
-    f"Customer: {active_conversation.get('customer_name') or 'Not provided'}"
-)
-
-st.caption(
-    f"Status: {active_conversation.get('status', 'open').upper()}"
-)
-
-
-# =========================================================
-# 13. AI RESPONSE
-# =========================================================
-
-def generate_ai_response(message_history, current_message):
     contents = []
 
-    for message in message_history:
+    for message in previous_messages:
         role = message.get("sender_role")
         content = message.get("content", "")
 
@@ -642,26 +443,28 @@ def generate_ai_response(message_history, current_message):
             continue
 
         if role == "customer":
-            contents.append(
-                {
-                    "role": "user",
-                    "parts": [{"text": content}],
-                }
-            )
+            gemini_role = "user"
+        else:
+            gemini_role = "model"
 
-        elif role in ("assistant", "agent"):
-            contents.append(
-                {
-                    "role": "model",
-                    "parts": [{"text": content}],
-                }
+        contents.append(
+            types.Content(
+                role=gemini_role,
+                parts=[
+                    types.Part.from_text(text=content)
+                ],
             )
+        )
 
     contents.append(
-        {
-            "role": "user",
-            "parts": [{"text": current_message}],
-        }
+        types.Content(
+            role="user",
+            parts=[
+                types.Part.from_text(
+                    text=customer_message
+                )
+            ],
+        )
     )
 
     response = gemini.models.generate_content(
@@ -669,44 +472,244 @@ def generate_ai_response(message_history, current_message):
         contents=contents,
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION,
-            temperature=0.3,
-            max_output_tokens=900,
+            temperature=0.4,
+            max_output_tokens=2048,
         ),
     )
 
     answer = response.text
 
-    if not answer or not answer.strip():
-        raise RuntimeError("AI did not return a response.")
+    if not answer:
+        raise ValueError("Gemini ma soo celin jawaab.")
 
     return answer.strip()
 
 
 # =========================================================
-# 14. CHAT INTERFACE
+# 14. COMPANY WORKSPACE
 # =========================================================
 
+st.sidebar.title("Nexora AI Workspace")
+
+st.sidebar.write(
+    f"Account: {st.session_state.user.email}"
+)
+
+if st.sidebar.button("Logout", use_container_width=True):
+    logout_user()
+    st.rerun()
+
+
+st.subheader("Company Workspace")
+
 try:
-    messages = load_messages(company_id, conversation_id)
-except Exception:
-    st.error("Messages lama soo qaadi karin.")
+    companies = load_companies()
+
+except Exception as error:
+    st.error("Company data lama soo akhrin karin.")
+    st.caption(str(error))
     st.stop()
+
+
+with st.expander("Create a New Company"):
+    with st.form("company_form"):
+        company_name = st.text_input("Company Name")
+
+        create_company_button = st.form_submit_button(
+            "Create Company",
+            use_container_width=True,
+        )
+
+    if create_company_button:
+        if not company_name.strip():
+            st.warning("Geli magaca shirkadda.")
+        else:
+            try:
+                created = create_company(company_name)
+
+                if created:
+                    st.session_state.company_id = created["id"]
+                    st.session_state.conversation_id = None
+                    st.success("Company waa la sameeyay.")
+                    st.rerun()
+                else:
+                    st.error("Company lama samayn.")
+
+            except Exception as error:
+                st.error("Company lama samayn karin.")
+                st.caption(str(error))
+
+
+if not companies:
+    st.info(
+        "Weli company kuma lihid workspace-kan. "
+        "Samee company cusub si aad u bilowdo."
+    )
+    st.stop()
+
+
+company_options = {
+    company["name"]: company["id"]
+    for company in companies
+}
+
+company_names = list(company_options.keys())
+
+current_company_index = 0
+
+if st.session_state.company_id:
+    for index, name in enumerate(company_names):
+        if company_options[name] == st.session_state.company_id:
+            current_company_index = index
+            break
+
+
+selected_company_name = st.selectbox(
+    "Select Company",
+    company_names,
+    index=current_company_index,
+)
+
+selected_company_id = company_options[selected_company_name]
+
+if selected_company_id != st.session_state.company_id:
+    st.session_state.company_id = selected_company_id
+    st.session_state.conversation_id = None
+    st.rerun()
+
+
+company_id = st.session_state.company_id
+
+st.success(f"Active Workspace: {selected_company_name}")
+
+
+# =========================================================
+# 15. CUSTOMER CONVERSATIONS
+# =========================================================
+
+st.divider()
+st.subheader("Customer Support Conversations")
+
+with st.expander("Create Customer Conversation"):
+    with st.form("conversation_form"):
+        customer_name = st.text_input("Customer Name")
+        customer_email = st.text_input("Customer Email (Optional)")
+
+        create_conversation_button = st.form_submit_button(
+            "Start Conversation",
+            use_container_width=True,
+        )
+
+    if create_conversation_button:
+        if not customer_name.strip():
+            st.warning("Geli magaca customer-ka.")
+        else:
+            try:
+                new_conversation = create_conversation(
+                    company_id,
+                    customer_name,
+                    customer_email,
+                )
+
+                if new_conversation:
+                    st.session_state.conversation_id = (
+                        new_conversation["id"]
+                    )
+                    st.success("Conversation waa la sameeyay.")
+                    st.rerun()
+
+            except Exception as error:
+                st.error("Conversation lama samayn karin.")
+                st.caption(str(error))
+
+
+try:
+    conversations = load_conversations(company_id)
+
+except Exception as error:
+    st.error("Conversations lama soo akhrin karin.")
+    st.caption(str(error))
+    st.stop()
+
+
+if not conversations:
+    st.info("Weli customer conversation ma jiro.")
+    st.stop()
+
+
+conversation_labels = {
+    (
+        f"{conversation['customer_name']} "
+        f"({conversation['status']})"
+    ): conversation["id"]
+    for conversation in conversations
+}
+
+conversation_names = list(conversation_labels.keys())
+
+selected_conversation_index = 0
+
+if st.session_state.conversation_id:
+    for index, label in enumerate(conversation_names):
+        if (
+            conversation_labels[label]
+            == st.session_state.conversation_id
+        ):
+            selected_conversation_index = index
+            break
+
+
+selected_conversation_name = st.selectbox(
+    "Select Customer Conversation",
+    conversation_names,
+    index=selected_conversation_index,
+)
+
+conversation_id = conversation_labels[
+    selected_conversation_name
+]
+
+if conversation_id != st.session_state.conversation_id:
+    st.session_state.conversation_id = conversation_id
+    st.rerun()
+
+
+# =========================================================
+# 16. CHAT DISPLAY AND CUSTOMER MESSAGES
+# =========================================================
+
+st.divider()
+st.subheader("Nexora AI Customer Support")
+
+try:
+    messages = load_messages(
+        company_id,
+        conversation_id,
+    )
+
+except Exception as error:
+    st.error("Messages lama soo akhrin karin.")
+    st.caption(str(error))
+    st.stop()
+
 
 for message in messages:
     role = message.get("sender_role")
 
     if role == "customer":
         display_role = "user"
+        display_name = "Customer"
+    elif role == "assistant":
+        display_role = "assistant"
+        display_name = "Nexora AI"
     else:
         display_role = "assistant"
+        display_name = "Support Agent"
 
     with st.chat_message(display_role):
+        st.caption(display_name)
         st.write(message.get("content", ""))
 
-
-# =========================================================
-# 15. SEND CUSTOMER MESSAGE
-# =========================================================
 
 customer_message = st.chat_input(
     "Write a customer message..."
@@ -714,7 +717,6 @@ customer_message = st.chat_input(
 
 if customer_message:
     try:
-        # Kaydi fariinta customer-ka.
         save_message(
             company_id,
             conversation_id,
@@ -722,13 +724,11 @@ if customer_message:
             customer_message,
         )
 
-        # Soo qaado history-ga cusub ee database-ka.
         updated_history = load_messages(
             company_id,
             conversation_id,
         )
 
-        # Ka saar fariinta ugu dambaysa si aan laba jeer loogu darin.
         previous_history = updated_history[:-1]
 
         with st.spinner("Nexora AI is thinking..."):
@@ -737,7 +737,6 @@ if customer_message:
                 customer_message,
             )
 
-        # Kaydi jawaabta AI-ga.
         save_message(
             company_id,
             conversation_id,
@@ -750,16 +749,13 @@ if customer_message:
     except Exception as error:
         st.error(
             "Fariinta ama jawaabta AI-ga way fashilantay. "
-    
-        st.error(
-            "Fariinta ama jawaabta AI-ga way fashilantay. "
             "Fadlan hubi xiriirka iyo Secrets-ka."
         )
         st.caption(str(error))
 
 
 # =========================================================
-# 16. FOOTER
+# 17. FOOTER
 # =========================================================
 
 st.divider()
@@ -774,3 +770,4 @@ st.markdown(
     """,
     unsafe_allow_html=True,
         )
+        

@@ -751,3 +751,26 @@ if customer_message:
         st.error(
             "Fariinta ama jawaabta AI-ga way fashilantay. "
     
+        st.error(
+            "Fariinta ama jawaabta AI-ga way fashilantay. "
+            "Fadlan hubi xiriirka iyo Secrets-ka."
+        )
+        st.caption(str(error))
+
+
+# =========================================================
+# 16. FOOTER
+# =========================================================
+
+st.divider()
+
+st.markdown(
+    """
+    <div style="text-align:center; color:#94a3b8; padding:12px;">
+        <strong>Nexora AI</strong><br>
+        Universal Multilingual Customer Support<br>
+        Powered by Google Gemini and Supabase
+    </div>
+    """,
+    unsafe_allow_html=True,
+        )

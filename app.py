@@ -34,7 +34,13 @@ def get_secret(name, default=None):
 
 
 SUPABASE_URL = get_secret("SUPABASE_URL")
-SUPABASE_KEY = get_secret("SUPABASE_ANON_KEY") or get_secret("SUPABASE_KEY")
+
+# Use only the public anon/publishable key.
+SUPABASE_KEY = (
+    get_secret("SUPABASE_ANON_KEY")
+    or get_secret("SUPABASE_PUBLISHABLE_KEY")
+)
+
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
 GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-2.5-flash")
 
@@ -135,6 +141,7 @@ if not GEMINI_API_KEY:
 
 if missing:
     st.error("Secrets-ka soo socda ayaa maqan:")
+
     for item in missing:
         st.write(f"- {item}")
 
@@ -225,6 +232,7 @@ if st.session_state.user is None:
 
         with st.form("login_form"):
             email = st.text_input("Email Address")
+
             password = st.text_input(
                 "Password",
                 type="password",
@@ -239,10 +247,18 @@ if st.session_state.user is None:
             try:
                 if not email.strip() or not password:
                     st.warning("Geli email iyo password.")
+
                 else:
-                    login_user(email.strip(), password)
-                    st.success("Login successful!")
-                    st.rerun()
+                    logged_in = login_user(
+                        email.strip(),
+                        password,
+                    )
+
+                    if logged_in:
+                        st.success("Login successful!")
+                        st.rerun()
+                    else:
+                        st.error("Login ma suuragelin.")
 
             except Exception:
                 st.error(
@@ -254,6 +270,7 @@ if st.session_state.user is None:
 
         with st.form("signup_form"):
             new_email = st.text_input("Email Address")
+
             new_password = st.text_input(
                 "Create Password",
                 type="password",
@@ -266,10 +283,14 @@ if st.session_state.user is None:
 
         if signup_button:
             try:
-                if not new_email.strip() or len(new_password) < 6:
+                if (
+                    not new_email.strip()
+                    or len(new_password) < 6
+                ):
                     st.warning(
                         "Geli email sax ah iyo password ugu yaraan 6 xaraf ah."
                     )
+
                 else:
                     registered = register_user(
                         new_email.strip(),
@@ -279,6 +300,7 @@ if st.session_state.user is None:
                     if registered:
                         st.success("Account-ka waa la sameeyay.")
                         st.rerun()
+
                     else:
                         st.info(
                             "Hubi email-kaaga si aad account-ka u xaqiijiso, "
@@ -444,8 +466,12 @@ def generate_ai_response(previous_messages, customer_message):
 
         if role == "customer":
             gemini_role = "user"
-        else:
+
+        elif role in ("assistant", "agent"):
             gemini_role = "model"
+
+        else:
+            continue
 
         contents.append(
             types.Content(
@@ -479,7 +505,7 @@ def generate_ai_response(previous_messages, customer_message):
 
     answer = response.text
 
-    if not answer:
+    if not answer or not answer.strip():
         raise ValueError("Gemini ma soo celin jawaab.")
 
     return answer.strip()
@@ -495,7 +521,10 @@ st.sidebar.write(
     f"Account: {st.session_state.user.email}"
 )
 
-if st.sidebar.button("Logout", use_container_width=True):
+if st.sidebar.button(
+    "Logout",
+    use_container_width=True,
+):
     logout_user()
     st.rerun()
 
@@ -523,6 +552,7 @@ with st.expander("Create a New Company"):
     if create_company_button:
         if not company_name.strip():
             st.warning("Geli magaca shirkadda.")
+
         else:
             try:
                 created = create_company(company_name)
@@ -530,8 +560,10 @@ with st.expander("Create a New Company"):
                 if created:
                     st.session_state.company_id = created["id"]
                     st.session_state.conversation_id = None
+
                     st.success("Company waa la sameeyay.")
                     st.rerun()
+
                 else:
                     st.error("Company lama samayn.")
 
@@ -548,29 +580,30 @@ if not companies:
     st.stop()
 
 
-company_options = {
-    company["name"]: company["id"]
+# Use company IDs instead of company names as dictionary keys.
+# This prevents duplicate company names from mixing records.
+
+company_by_id = {
+    company["id"]: company
     for company in companies
 }
 
-company_names = list(company_options.keys())
+company_ids = list(company_by_id.keys())
 
-current_company_index = 0
+if st.session_state.company_id in company_ids:
+    current_company_index = company_ids.index(
+        st.session_state.company_id
+    )
+else:
+    current_company_index = 0
 
-if st.session_state.company_id:
-    for index, name in enumerate(company_names):
-        if company_options[name] == st.session_state.company_id:
-            current_company_index = index
-            break
 
-
-selected_company_name = st.selectbox(
+selected_company_id = st.selectbox(
     "Select Company",
-    company_names,
+    company_ids,
     index=current_company_index,
+    format_func=lambda company_id: company_by_id[company_id]["name"],
 )
-
-selected_company_id = company_options[selected_company_name]
 
 if selected_company_id != st.session_state.company_id:
     st.session_state.company_id = selected_company_id
@@ -579,6 +612,8 @@ if selected_company_id != st.session_state.company_id:
 
 
 company_id = st.session_state.company_id
+
+selected_company_name = company_by_id[company_id]["name"]
 
 st.success(f"Active Workspace: {selected_company_name}")
 
@@ -593,7 +628,10 @@ st.subheader("Customer Support Conversations")
 with st.expander("Create Customer Conversation"):
     with st.form("conversation_form"):
         customer_name = st.text_input("Customer Name")
-        customer_email = st.text_input("Customer Email (Optional)")
+
+        customer_email = st.text_input(
+            "Customer Email (Optional)"
+        )
 
         create_conversation_button = st.form_submit_button(
             "Start Conversation",
@@ -603,6 +641,7 @@ with st.expander("Create Customer Conversation"):
     if create_conversation_button:
         if not customer_name.strip():
             st.warning("Geli magaca customer-ka.")
+
         else:
             try:
                 new_conversation = create_conversation(
@@ -615,8 +654,12 @@ with st.expander("Create Customer Conversation"):
                     st.session_state.conversation_id = (
                         new_conversation["id"]
                     )
+
                     st.success("Conversation waa la sameeyay.")
                     st.rerun()
+
+                else:
+                    st.error("Conversation lama samayn.")
 
             except Exception as error:
                 st.error("Conversation lama samayn karin.")
@@ -637,41 +680,46 @@ if not conversations:
     st.stop()
 
 
-conversation_labels = {
-    (
-        f"{conversation['customer_name']} "
-        f"({conversation['status']})"
-    ): conversation["id"]
+# Use conversation IDs to prevent duplicate labels from mixing records.
+
+conversation_by_id = {
+    conversation["id"]: conversation
     for conversation in conversations
 }
 
-conversation_names = list(conversation_labels.keys())
+conversation_ids = list(conversation_by_id.keys())
 
-selected_conversation_index = 0
-
-if st.session_state.conversation_id:
-    for index, label in enumerate(conversation_names):
-        if (
-            conversation_labels[label]
-            == st.session_state.conversation_id
-        ):
-            selected_conversation_index = index
-            break
+if st.session_state.conversation_id in conversation_ids:
+    selected_conversation_index = conversation_ids.index(
+        st.session_state.conversation_id
+    )
+else:
+    selected_conversation_index = 0
 
 
-selected_conversation_name = st.selectbox(
+def format_conversation(conversation_id):
+    conversation = conversation_by_id[conversation_id]
+
+    return (
+        f"{conversation['customer_name']} "
+        f"({conversation['status']}) "
+        f"— {conversation_id[:8]}"
+    )
+
+
+selected_conversation_id = st.selectbox(
     "Select Customer Conversation",
-    conversation_names,
+    conversation_ids,
     index=selected_conversation_index,
+    format_func=format_conversation,
 )
 
-conversation_id = conversation_labels[
-    selected_conversation_name
-]
-
-if conversation_id != st.session_state.conversation_id:
-    st.session_state.conversation_id = conversation_id
+if selected_conversation_id != st.session_state.conversation_id:
+    st.session_state.conversation_id = selected_conversation_id
     st.rerun()
+
+
+conversation_id = st.session_state.conversation_id
 
 
 # =========================================================
@@ -699,9 +747,11 @@ for message in messages:
     if role == "customer":
         display_role = "user"
         display_name = "Customer"
+
     elif role == "assistant":
         display_role = "assistant"
         display_name = "Nexora AI"
+
     else:
         display_role = "assistant"
         display_name = "Support Agent"
@@ -717,19 +767,28 @@ customer_message = st.chat_input(
 
 if customer_message:
     try:
-        save_message(
+        # Load the existing conversation BEFORE saving
+        # the new customer message.
+
+        previous_history = load_messages(
+            company_id,
+            conversation_id,
+        )
+
+        # Save the new customer message.
+
+        saved_customer_message = save_message(
             company_id,
             conversation_id,
             "customer",
             customer_message,
         )
 
-        updated_history = load_messages(
-            company_id,
-            conversation_id,
-        )
+        if not saved_customer_message:
+            raise ValueError("Customer message lama kaydin.")
 
-        previous_history = updated_history[:-1]
+        # Generate the AI response using only previous history
+        # plus the new customer message.
 
         with st.spinner("Nexora AI is thinking..."):
             ai_answer = generate_ai_response(
@@ -737,12 +796,17 @@ if customer_message:
                 customer_message,
             )
 
-        save_message(
+        # Save the AI response.
+
+        saved_ai_message = save_message(
             company_id,
             conversation_id,
             "assistant",
             ai_answer,
         )
+
+        if not saved_ai_message:
+            raise ValueError("AI response lama kaydin.")
 
         st.rerun()
 
@@ -754,20 +818,4 @@ if customer_message:
         st.caption(str(error))
 
 
-# =========================================================
-# 17. FOOTER
-# =========================================================
-
-st.divider()
-
-st.markdown(
-    """
-    <div style="text-align:center; color:#94a3b8; padding:12px;">
-        <strong>Nexora AI</strong><br>
-        Universal Multilingual Customer Support<br>
-        Powered by Google Gemini and Supabase
-    </div>
-    """,
-    unsafe_allow_html=True,
-        )
-        
+# =================================================

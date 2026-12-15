@@ -7,20 +7,12 @@ import streamlit as st
 from google import genai
 from google.genai import types
 
-# =========================================================
-# 1. PAGE SETTINGS
-# =========================================================
-
 st.set_page_config(
     page_title="Nexora AI | Enterprise Support",
     page_icon="🤖",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
-
-# =========================================================
-# 2. SECRET MANAGEMENT
-# =========================================================
 
 def get_secret(name, default=None):
     try:
@@ -30,7 +22,6 @@ def get_secret(name, default=None):
     except Exception:
         pass
     return os.getenv(name, default)
-
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
 GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -56,26 +47,51 @@ if "messages" not in st.session_state:
 
 gemini = st.session_state.gemini
 
-# =========================================================
-# 3. EBAY BROWSE API INTEGRATION
-# =========================================================
-
 def _ebay_hosts():
     if EBAY_ENV == "sandbox":
         return "https://ebay.com", "https://ebay.com"
     return "https://ebay.com", "https://ebay.com"
 
-
-def get_ebay_access_token() -> str:
-    """Fetch and cache an eBay OAuth application access token."""
+def get_ebay_access_token():
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
         raise RuntimeError(
-            "Missing EBAY_CLIENT_ID or EBAY_CLIENT_SECRET in Streamlit Secrets / environment."
+            "Missing EBAY_CLIENT_ID or EBAY_CLIENT_SECRET in Streamlit Secrets."
         )
 
     cached = st.session_state.get("ebay_token_cache")
-    if cached and time.time()  str:
-    """Search active eBay listings by keyword and return formatted JSON results."""
+    if cached and cached.get("expires_at", 0) > time.time():
+        return cached["access_token"]
+
+    _, api_host = _ebay_hosts()
+    token_url = f"{api_host}/identity/v1/oauth2/token"
+    basic_auth = base64.b64encode(
+        f"{EBAY_CLIENT_ID}:{EBAY_CLIENT_SECRET}".encode("utf-8")
+    ).decode("utf-8")
+
+    resp = requests.post(
+        token_url,
+        headers={
+            "Authorization": f"Basic {basic_auth}",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        data={
+            "grant_type": "client_credentials",
+            "scope": "https://ebay.com",
+        },
+        timeout=15,
+    )
+    resp.raise_for_status()
+    payload = resp.json()
+    access_token = payload["access_token"]
+    expires_in = int(payload.get("expires_in", 7200))
+
+    st.session_state.ebay_token_cache = {
+        "access_token": access_token,
+        "expires_at": time.time() + max(60, expires_in - 120),
+    }
+    return access_token
+
+def search_ebay_products(query: str, max_results: int = 5):
     try:
         token = get_ebay_access_token()
         _, api_host = _ebay_hosts()
@@ -127,13 +143,7 @@ def get_ebay_access_token() -> str:
         )
     except Exception as exc:
         return json.dumps({"error": str(exc)}, ensure_ascii=False)
-
-
-# =========================================================
-# 4. HERO BANNER & NEXORA AI SHOWCASE
-# =========================================================
-
-with st.container(border=True):
+    with st.container(border=True):
     st.caption("✨ ENTERPRISE AI  |  🟢 SYSTEM ONLINE")
     st.title("🤖 Nexora AI")
     st.write(
@@ -143,10 +153,6 @@ with st.container(border=True):
     c1.metric("⚡ Neural Engine", "Enterprise AI")
     c2.metric("🌍 Languages", "100+ Fluent")
     c3.metric("🛒 eBay Status", "Connected")
-
-# =========================================================
-# 5. AI ENGINE & STREAMING CHAT INTERFACE
-# =========================================================
 
 SYSTEM_INSTRUCTION = """
 You are Nexora AI, a professional multilingual enterprise customer support assistant.
@@ -247,3 +253,53 @@ if prompt:
                         types.Content(role="user", parts=fn_response_parts)
                     )
 
+                    def tool_response_generator():
+                        stream = gemini.models.generate_content_stream(
+                            model=current_model,
+                            contents=turn_contents,
+                            config=types.GenerateContentConfig(
+                                system_instruction=SYSTEM_INSTRUCTION,
+                                temperature=0.4,
+                                max_output_tokens=2048,
+                            ),
+                        )
+                        for chunk in stream:
+                            if chunk.text:
+                                yield chunk.text
+
+                    reply = st.write_stream(tool_response_generator())
+                else:
+                    def direct_response_generator():
+                        stream = gemini.models.generate_content_stream(
+                            model=current_model,
+                            contents=contents,
+                            config=types.GenerateContentConfig(
+                                system_instruction=SYSTEM_INSTRUCTION,
+                                temperature=0.4,
+                                max_output_tokens=2048,
+                            ),
+                        )
+                        for chunk in stream:
+                            if chunk.text:
+                                yield chunk.text
+
+                    reply = st.write_stream(direct_response_generator())
+
+                st.session_state.messages.append({"role": "assistant", "content": reply})
+                success = True
+                break
+
+            except Exception as e:
+                last_error = e
+                err_str = str(e)
+                if any(code in err_str for code in ["503", "UNAVAILABLE", "404", "NOT_FOUND"]):
+                    time.sleep(0.5)
+                    continue
+                else:
+                    st.error(f"An error occurred: {e}")
+                    break
+
+        if not success:
+            if last_error:
+                st.error(f"Could not connect to AI model: {last_error}")
+            st.warning("Nexora AI is currently experiencing high traffic. Please send your message again in a few seconds.")

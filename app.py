@@ -89,7 +89,6 @@ def get_secret(name, default=None):
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
 GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
 
-
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
 EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").lower()
@@ -108,7 +107,7 @@ WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? Ask me 
 
 if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
-def _ebay_hosts():
+    def _ebay_hosts():
     domain = ".".join(["api", "ebay", "com"])
     sandbox_domain = ".".join(["api", "sandbox", "ebay", "com"])
     prod_host = "https://" + domain
@@ -182,13 +181,9 @@ def generate_with_fallback(history, latest_prompt):
                 model=model_name,
                 contents=history,
                 config=types.GenerateContentConfig(
-                    system_instruction=(
-                        "You are Nexora AI, a friendly and intelligent assistant. "
-                        "Always reply naturally in the user's language (Somali or English). "
-                        "For greetings (like 'Hello', 'Sidee tahay') or general questions, answer directly and warmly. "
-                        "When displaying eBay results from `search_ebay_listings`, include the exact product titles, prices, images, and links."
-                    ),
+                    system_instruction="You are Nexora AI. Reply concisely in Somali or English. Include product titles, prices, images, and links for eBay results.",
                     tools=active_tools,
+                    thinking_config=types.ThinkingConfig(thinking_budget=0),
                 ),
             )
             return res.text or "No response generated."
@@ -255,4 +250,4 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
             reply = generate_with_fallback(history, prompt)
         st.markdown(reply)
     st.session_state.messages.append({"role": "assistant", "content": reply})
-        
+    

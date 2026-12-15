@@ -100,7 +100,7 @@ if not GEMINI_API_KEY:
 if "gemini" not in st.session_state:
     st.session_state.gemini = genai.Client(
         api_key=GEMINI_API_KEY,
-        http_options=types.HttpOptions(timeout=15000),
+        http_options=types.HttpOptions(timeout=45000),
     )
 
 WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? Ask me anything or search live **eBay** products below."
@@ -128,7 +128,7 @@ def get_ebay_access_token():
         f"{api_host}/identity/v1/oauth2/token",
         headers={"Content-Type": "application/x-www-form-urlencoded", "Authorization": f"Basic {auth}"},
         data={"grant_type": "client_credentials", "scope": scope},
-        timeout=10,
+        timeout=15,
     )
     if not resp.ok:
         raise RuntimeError(f"Token Error ({resp.status_code}): {resp.text}")
@@ -148,7 +148,7 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
             f"{api_host}/buy/browse/v1/item_summary/search",
             headers={"Authorization": f"Bearer {token}", "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"},
             params={"q": query, "limit": min(max(limit, 1), 10)},
-            timeout=10,
+            timeout=15,
         )
         if not resp.ok:
             return f"EBAY_API_ERROR ({resp.status_code}): {resp.text}"
@@ -175,9 +175,10 @@ def generate_with_fallback(history, latest_prompt):
                 contents=history,
                 config=types.GenerateContentConfig(
                     system_instruction=(
-                        "You are Nexora AI. Reply concisely in Somali or English. "
+                        "You are Nexora AI, a helpful, intelligent, and polite enterprise assistant. "
+                        "Always answer every question clearly, accurately, and naturally in the user's language (Somali or English). "
                         "ALWAYS call the `search_ebay_listings` tool whenever a user asks about any product, model, or price—never assume a product does not exist. "
-                        "Only display the exact product titles, prices, images, and links returned by the tool. Never invent fake links or image URLs."
+                        "When displaying eBay results, show the exact product titles, prices, images, and links returned by the tool. Never invent fake links or image URLs."
                     ),
                     tools=[search_ebay_listings],
                 ),
@@ -185,11 +186,7 @@ def generate_with_fallback(history, latest_prompt):
             return res.text or "No response generated."
         except APIError as err:
             last_err = err
-                    except APIError as err:
-            last_err = err
             if err.code in (404, 429, 500, 503, 504):
-                continue
-                
                 continue
             return f"⚠️ **API Error ({err.code}):** {err.message}"
         except Exception as e:
@@ -249,4 +246,3 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
                     history.append(types.Content(role=role_name, parts=[part]))
             reply = generate_with_fallback(history, prompt)
         st.markdown(reply)
-    st.session_state.messages.append({"role": "assistant", "content": reply})

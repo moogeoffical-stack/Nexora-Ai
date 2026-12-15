@@ -7,7 +7,6 @@ from google import genai
 from google.genai import types
 from google.genai.errors import APIError
 
-# 1. Page Configuration
 st.set_page_config(
     page_title="Nexora AI | Enterprise Support & Shopping",
     page_icon="✨",
@@ -15,7 +14,6 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# 2. Premium Enterprise UI Styling (Custom CSS)
 st.markdown(
     """
     <style>
@@ -25,19 +23,16 @@ st.markdown(
         font-family: 'Inter', sans-serif;
     }
 
-    /* Hide default Streamlit footer */
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header {background: transparent !important;}
 
-    /* Main container spacing */
     .block-container {
         padding-top: 1.5rem !important;
         padding-bottom: 6rem !important;
         max-width: 880px !important;
     }
 
-    /* Custom Gradient Header Banner */
     .nexora-header {
         background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
         border: 1px solid rgba(99, 102, 241, 0.35);
@@ -73,7 +68,6 @@ st.markdown(
         white-space: nowrap;
     }
 
-    /* Chat Message Bubbles */
     [data-testid="stChatMessage"] {
         background-color: rgba(30, 41, 59, 0.65);
         border: 1px solid rgba(148, 163, 184, 0.18);
@@ -82,7 +76,6 @@ st.markdown(
         margin-bottom: 0.75rem;
     }
 
-    /* Quick Prompt Buttons */
     div.stButton > button {
         background: rgba(30, 41, 59, 0.85);
         color: #e2e8f0;
@@ -104,7 +97,6 @@ st.markdown(
 )
 
 
-# 3. Secrets & Configuration
 def get_secret(name, default=None):
     try:
         value = st.secrets.get(name)
@@ -140,7 +132,6 @@ if "messages" not in st.session_state:
 gemini = st.session_state.gemini
 
 
-# 4. eBay API Functions
 def _ebay_hosts():
     if EBAY_ENV == "sandbox":
         return "https://ebay.com", "https://ebay.com"
@@ -223,7 +214,6 @@ def search_ebay_listings(query: str, limit: int = 5) -> str:
         return f"eBay search error: {str(e)}"
 
 
-# 5. Sidebar Controls
 with st.sidebar:
     st.markdown("### ⚙️ Nexora AI Control Panel")
     st.caption(f"Model: `{GEMINI_MODEL}`")
@@ -240,7 +230,6 @@ with st.sidebar:
     )
 
 
-# 6. Top Enterprise Header
 st.markdown(
     """
     <div class="nexora-header">
@@ -255,7 +244,6 @@ st.markdown(
 )
 
 
-# 7. Helper to Process Chat Input
 def process_user_message(user_text: str):
     st.session_state.messages.append({"role": "user", "content": user_text})
     with st.chat_message("user", avatar="👤"):
@@ -300,7 +288,18 @@ def process_user_message(user_text: str):
             st.session_state.messages.append({"role": "assistant", "content": reply})
 
 
-# 8. Render Chat History
 for msg in st.session_state.messages:
     avatar = "✨" if msg["role"] == "assistant" else "👤"
     with st.chat_message(msg["role"], avatar=avatar):
+        st.markdown(msg["content"])
+
+if len(st.session_state.messages) == 1:
+    st.markdown("##### 💡 Quick eBay Searches:")
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        if st.button("📱 iPhone 15 Pro eBay prices"):
+            process_user_message("iPhone 15 Pro eBay imisa ayaa la siiyaa?")
+            st.rerun()
+    with col2:
+        if st.button("💻 MacBook Air M2 deals"):
+    

@@ -102,9 +102,10 @@ if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
 
 def _ebay_hosts():
+    scope = "https://" + "https://ebay.com"
     if EBAY_ENV == "sandbox":
-        return "https://ebay.com", "https://ebay.com"
-    return "https://ebay.com", "https://ebay.com"
+        return "https://" + "https://ebay.com", scope
+    return "https://" + "https://ebay.com", scope
 
 def get_ebay_access_token():
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
@@ -222,4 +223,3 @@ if len(st.session_state.messages) == 1:
 if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
     run_chat(prompt)
     st.rerun()
-    

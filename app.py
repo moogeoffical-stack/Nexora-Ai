@@ -31,7 +31,7 @@ GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
 GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 if not GEMINI_API_KEY:
-    st.error("Fadlan ku dar GEMINI_API_KEY qaybta Streamlit Secrets.")
+    st.error("Please add GEMINI_API_KEY in your Streamlit Secrets settings.")
     st.stop()
 
 if "gemini" not in st.session_state:
@@ -41,31 +41,44 @@ if "messages" not in st.session_state:
     st.session_state.messages = [
         {
             "role": "assistant",
-            "content": "Asc! Ku soo dhawow **Nexora AI (NEX 102)**. Sidee baan ku caawin karaa maanta? / Welcome to Nexora AI! How can I help you today?"
+            "content": "Welcome to **Nexora AI (NEX 102)**! How can I assist you today?"
         }
     ]
 
 gemini = st.session_state.gemini
 
 # =========================================================
-# 3. ULTRA-MODERN DESIGN (NEX 102 PREMIUM UI)
+# 3. ULTRA-MODERN DESIGN (NEX 102 GLASSMORPHISM UI)
 # =========================================================
 
 st.markdown(
     """
     <style>
+    @import url('https://googleapis.com');
+
+    html, body, [class*="css"] {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
     .stApp {
-        background: radial-gradient(circle at 15% 15%, #112a4a 0%, #07101f 45%, #030712 100%);
+        background: radial-gradient(circle at 10% 10%, #0f294a 0%, #060d1a 45%, #02040a 100%);
         color: #f8fafc;
     }
 
+    /* Hide default Streamlit header/footer for cleaner look */
+    header[data-testid="stHeader"] {
+        background: transparent;
+    }
+
     .nexora-hero {
-        background: linear-gradient(135deg, rgba(15, 38, 68, 0.95) 0%, rgba(12, 74, 110, 0.88) 50%, rgba(30, 58, 138, 0.9) 100%);
-        padding: 32px 28px;
+        background: linear-gradient(135deg, rgba(15, 38, 68, 0.85) 0%, rgba(12, 74, 110, 0.75) 50%, rgba(30, 58, 138, 0.85) 100%);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        padding: 36px 32px;
         border-radius: 24px;
-        border: 1px solid rgba(56, 189, 248, 0.45);
-        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-        margin-bottom: 24px;
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        margin-bottom: 28px;
     }
 
     .nex-top-bar {
@@ -73,74 +86,107 @@ st.markdown(
         flex-wrap: wrap;
         gap: 10px;
         align-items: center;
-        margin-bottom: 14px;
+        margin-bottom: 16px;
     }
 
     .nex-badge {
         display: inline-flex;
         align-items: center;
-        background: rgba(56, 189, 248, 0.2);
+        background: rgba(56, 189, 248, 0.15);
         color: #7dd3fc;
-        border: 1px solid rgba(56, 189, 248, 0.5);
-        padding: 5px 14px;
+        border: 1px solid rgba(56, 189, 248, 0.4);
+        padding: 6px 14px;
         border-radius: 999px;
-        font-size: 12px;
-        font-weight: 800;
-        letter-spacing: 0.8px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
     }
 
     .nex-badge-live {
-        background: rgba(16, 185, 129, 0.2);
+        background: rgba(16, 185, 129, 0.15);
         color: #6ee7b7;
-        border: 1px solid rgba(16, 185, 129, 0.45);
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
     }
 
     .nexora-title {
-        font-size: 38px;
+        font-size: 40px;
         font-weight: 800;
-        color: #ffffff;
-        letter-spacing: -0.8px;
-        margin-bottom: 8px;
+        background: linear-gradient(to right, #ffffff, #bae6fd);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        letter-spacing: -1px;
+        margin-bottom: 10px;
     }
 
     .nexora-subtitle {
-        color: #e0f2fe;
+        color: #cbd5e1;
         font-size: 16px;
         line-height: 1.6;
-        margin-bottom: 22px;
+        margin-bottom: 26px;
+        max-width: 800px;
     }
 
     .nex-stats-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 14px;
     }
 
     .nex-stat-card {
-        background: rgba(6, 14, 28, 0.72);
-        border: 1px solid rgba(125, 211, 252, 0.25);
+        background: rgba(6, 14, 28, 0.65);
+        border: 1px solid rgba(125, 211, 252, 0.2);
         border-radius: 16px;
-        padding: 14px 16px;
+        padding: 16px 18px;
+        transition: all 0.25s ease;
+    }
+
+    .nex-stat-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(56, 189, 248, 0.6);
+        background: rgba(12, 26, 50, 0.85);
+        box-shadow: 0 10px 25px -5px rgba(56, 189, 248, 0.15);
     }
 
     .nex-stat-value {
-        font-size: 19px;
+        font-size: 18px;
         font-weight: 800;
         color: #38bdf8;
     }
 
     .nex-stat-label {
         font-size: 13px;
-        color: #cbd5e1;
-        margin-top: 3px;
+        color: #94a3b8;
+        margin-top: 4px;
     }
 
+    /* Chat Message Styling */
+    [data-testid="stChatMessage"] {
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        border-radius: 16px;
+        padding: 14px 18px;
+        margin-bottom: 12px;
+        backdrop-filter: blur(8px);
+    }
+
+    /* Button Styling */
     div.stButton > button {
         background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
         color: #ffffff;
         border: 1px solid rgba(125, 211, 252, 0.35);
         border-radius: 12px;
-        font-weight: 700;
+        font-weight: 600;
+        padding: 0.55rem 1rem;
+        transition: all 0.2s ease;
+        box-shadow: 0 4px 14px 0 rgba(2, 132, 199, 0.35);
+    }
+
+    div.stButton > button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 20px rgba(56, 189, 248, 0.5);
+        border-color: #7dd3fc;
     }
     </style>
     """,
@@ -160,7 +206,7 @@ st.markdown(
         </div>
         <div class="nexora-title">🤖 Nexora AI</div>
         <div class="nexora-subtitle">
-            Universal Multilingual Enterprise Customer Support — Kaaliyaha caqliga macmalka ah ee ku hadla Af-Soomaali, English, Carabi, iyo 100+ luqadood.
+            Universal Multilingual Enterprise Customer Support — Intelligent AI assistant fluent in English, Somali, Arabic, and 100+ global languages.
         </div>
         <div class="nex-stats-grid">
             <div class="nex-stat-card">
@@ -168,12 +214,12 @@ st.markdown(
                 <div class="nex-stat-label">Enterprise Neural Engine</div>
             </div>
             <div class="nex-stat-card">
-                <div class="nex-stat-value">🌍 100+ Luqadood</div>
-                <div class="nex-stat-label">Somali & Global Fluency</div>
+                <div class="nex-stat-value">🌍 100+ Languages</div>
+                <div class="nex-stat-label">Global & Regional Fluency</div>
             </div>
             <div class="nex-stat-card">
                 <div class="nex-stat-value">🛡️ 24/7 Active</div>
-                <div class="nex-stat-label">Jawaabo Degdeg ah & Sugan</div>
+                <div class="nex-stat-label">Fast & Reliable Responses</div>
             </div>
         </div>
     </div>
@@ -187,7 +233,7 @@ st.markdown(
 
 SYSTEM_INSTRUCTION = """
 You are Nexora AI (NEX 102), a professional multilingual enterprise customer support assistant.
-- Understand and respond fluently in the customer's language (Somali, English, Arabic, and 100+ languages).
+- Understand and respond fluently in the customer's language (English, Somali, Arabic, and 100+ languages).
 - Give clear, accurate, polite, and helpful answers.
 - Keep responses well-structured and easy to read.
 """
@@ -196,11 +242,11 @@ col1, col2 = st.columns([4, 1])
 with col1:
     st.subheader("💬 Nexora AI Live Assistant")
 with col2:
-    if st.button("🗑️ Nadiifi Chat-ka", use_container_width=True):
+    if st.button("🗑️ Clear Chat", use_container_width=True):
         st.session_state.messages = [
             {
                 "role": "assistant",
-                "content": "Chat-ka waa la nadiifiyay! Sidee baan ku caawin karaa maanta?"
+                "content": "Chat cleared! How can I assist you today?"
             }
         ]
         st.rerun()
@@ -209,7 +255,7 @@ for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-prompt = st.chat_input("Weydii Nexora AI su'aal kasta (Af-Soomaali ama English)...")
+prompt = st.chat_input("Ask Nexora AI any question (English, Somali, etc.)...")
 
 if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
@@ -217,7 +263,7 @@ if prompt:
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
-        with st.spinner("Nexora AI (NEX 102) ayaa ka fikiraya..."):
+        with st.spinner("Nexora AI (NEX 102) is thinking..."):
             try:
                 contents = []
                 for m in st.session_state.messages:
@@ -248,5 +294,4 @@ if prompt:
                 st.session_state.messages.append({"role": "assistant", "content": reply})
 
             except Exception as e:
-                st.error(f"Cillad ayaa dhacday: {e}")
-    
+                st.error(f"An error occurred: {e}")

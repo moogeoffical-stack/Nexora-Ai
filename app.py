@@ -238,7 +238,7 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
         st.markdown(prompt)
 
     with st.chat_message("assistant", avatar="✨"):
-        with st.spinner("✨ Nexora AI ayaa raadinaya..."):
+        with st.spinner("✨ Nexora AI is searching..."):
             history = [
                 types.Content(
                     role="model" if m["role"] == "assistant" else "user",
@@ -252,3 +252,4 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
 
     st.session_state.messages.append({"role": "assistant", "content": reply})
     st.rerun()
+    

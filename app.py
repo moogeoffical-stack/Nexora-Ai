@@ -185,7 +185,12 @@ def run_chat(text: str):
             model=GEMINI_MODEL,
             contents=history,
             config=types.GenerateContentConfig(
-                system_instruction="You are Nexora AI. Reply in the user's language (Somali or English). Use search_ebay_listings when asked about products or eBay prices, keeping product images and links.",
+                system_instruction=(
+                    "You are Nexora AI. Reply in the user's language (Somali or English). "
+                    "CRITICAL RULE: Whenever the user asks about ANY product, price, or eBay, "
+                    "you MUST ALWAYS call `search_ebay_listings` first—never assume a product is unreleased or unavailable without searching eBay live. "
+                    "Display the exact product titles, prices, images, and eBay links returned by the tool."
+                ),
                 tools=[search_ebay_listings],
             ),
         )
@@ -221,4 +226,3 @@ if len(st.session_state.messages) == 1:
 if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
     run_chat(prompt)
     st.rerun()
-        

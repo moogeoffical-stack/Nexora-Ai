@@ -1,4 +1,5 @@
 import os
+import time
 import streamlit as st
 from google import genai
 from google.genai import types
@@ -8,7 +9,7 @@ from google.genai import types
 # =========================================================
 
 st.set_page_config(
-    page_title="Nexora AI | NEX 102 Enterprise Support",
+    page_title="Nexora AI | Enterprise Support",
     page_icon="🤖",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -28,7 +29,7 @@ def get_secret(name, default=None):
     return os.getenv(name, default)
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-2.5-flash")
 
 if not GEMINI_API_KEY:
     st.error("Please add GEMINI_API_KEY in your Streamlit Secrets settings.")
@@ -41,14 +42,14 @@ if "messages" not in st.session_state:
     st.session_state.messages = [
         {
             "role": "assistant",
-            "content": "Welcome to **Nexora AI (NEX 102)**! How can I assist you today?"
+            "content": "Welcome to **Nexora AI**! How can I assist you today?"
         }
     ]
 
 gemini = st.session_state.gemini
 
 # =========================================================
-# 3. ULTRA-MODERN DESIGN (NEX 102 GLASSMORPHISM UI)
+# 3. ULTRA-MODERN DESIGN (NEXORA AI GLASSMORPHISM UI)
 # =========================================================
 
 st.markdown(
@@ -191,14 +192,14 @@ st.markdown(
 )
 
 # =========================================================
-# 4. HERO BANNER & NEX 102 SHOWCASE
+# 4. HERO BANNER & NEXORA AI SHOWCASE
 # =========================================================
 
 st.markdown(
     """
     <div class="nexora-hero">
         <div class="nex-top-bar">
-            <span class="nex-badge">✨ NEX 102 • ENTERPRISE AI</span>
+            <span class="nex-badge">✨ ENTERPRISE AI</span>
             <span class="nex-badge nex-badge-live">● SYSTEM ONLINE</span>
         </div>
         <div class="nexora-title">🤖 Nexora AI</div>
@@ -207,8 +208,8 @@ st.markdown(
         </div>
         <div class="nex-stats-grid">
             <div class="nex-stat-card">
-                <div class="nex-stat-value">⚡ NEX 102</div>
-                <div class="nex-stat-label">Enterprise Neural Engine</div>
+                <div class="nex-stat-value">⚡ Neural Engine</div>
+                <div class="nex-stat-label">Enterprise Intelligence</div>
             </div>
             <div class="nex-stat-card">
                 <div class="nex-stat-value">🌍 100+ Languages</div>
@@ -229,7 +230,7 @@ st.markdown(
 # =========================================================
 
 SYSTEM_INSTRUCTION = """
-You are Nexora AI (NEX 102), a professional multilingual enterprise customer support assistant.
+You are Nexora AI, a professional multilingual enterprise customer support assistant.
 - Understand and respond fluently in the customer's language (English, Somali, Arabic, and 100+ languages).
 - Give clear, accurate, polite, and helpful answers.
 - Keep responses well-structured and easy to read.
@@ -260,38 +261,54 @@ if prompt:
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
-        try:
-            contents = []
-            for m in st.session_state.messages:
-                role = "user" if m["role"] == "user" else "model"
-                if contents and contents[-1].role == role:
-                    contents[-1].parts[0].text += "\n" + m["content"]
-                else:
-                    if not contents and role == "model":
-                        continue
-                    contents.append(
-                        types.Content(
-                            role=role,
-                            parts=[types.Part.from_text(text=m["content"])],
-                        )
+        contents = []
+        for m in st.session_state.messages:
+            role = "user" if m["role"] == "user" else "model"
+            if contents and contents[-1].role == role:
+                contents[-1].parts[0].text += "\n" + m["content"]
+            else:
+                if not contents and role == "model":
+                    continue
+                contents.append(
+                    types.Content(
+                        role=role,
+                        parts=[types.Part.from_text(text=m["content"])],
                     )
-
-            def response_generator():
-                stream = gemini.models.generate_content_stream(
-                    model=GEMINI_MODEL,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=SYSTEM_INSTRUCTION,
-                        temperature=0.4,
-                        max_output_tokens=2048,
-                    ),
                 )
-                for chunk in stream:
-                    if chunk.text:
-                        yield chunk.text
 
-            reply = st.write_stream(response_generator())
-            st.session_state.messages.append({"role": "assistant", "content": reply})
+        models_to_try = [GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite"]
+        # Remove duplicates while preserving order
+        models_to_try = list(dict.fromkeys(models_to_try))
+        success = False
 
-        except Exception as e:
-            st.error(f"An error occurred: {e}")
+        for current_model in models_to_try:
+            try:
+                def response_generator():
+                    stream = gemini.models.generate_content_stream(
+                        model=current_model,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            system_instruction=SYSTEM_INSTRUCTION,
+                            temperature=0.4,
+                            max_output_tokens=2048,
+                        ),
+                    )
+                    for chunk in stream:
+                        if chunk.text:
+                            yield chunk.text
+
+                reply = st.write_stream(response_generator())
+                st.session_state.messages.append({"role": "assistant", "content": reply})
+                success = True
+                break
+
+            except Exception as e:
+                if "503" in str(e) or "UNAVAILABLE" in str(e):
+                    time.sleep(1)
+                    continue
+                else:
+                    st.error(f"An error occurred: {e}")
+                    break
+
+        if not success:
+            st.warning("Nexora AI is currently experiencing high traffic. Please send your message again in a few seconds.")

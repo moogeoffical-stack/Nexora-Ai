@@ -87,7 +87,7 @@ def get_secret(name, default=None):
     return str(val).replace("\n", "").replace("\r", "").strip() if val else default
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3-flash-preview"]
+GEMINI_MODELS = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
 
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
@@ -100,7 +100,7 @@ if not GEMINI_API_KEY:
 if "gemini" not in st.session_state:
     st.session_state.gemini = genai.Client(
         api_key=GEMINI_API_KEY,
-        http_options=types.HttpOptions(timeout=20000),
+        http_options=types.HttpOptions(timeout=15000),
     )
 
 WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? Ask me anything or search live **eBay** products below."
@@ -130,7 +130,7 @@ def get_ebay_access_token():
         f"{api_host}/identity/v1/oauth2/token",
         headers={"Content-Type": "application/x-www-form-urlencoded", "Authorization": f"Basic {auth}"},
         data={"grant_type": "client_credentials", "scope": scope},
-        timeout=15,
+        timeout=10,
     )
     if not resp.ok:
         raise RuntimeError(f"Token Error ({resp.status_code}): {resp.text}")
@@ -150,7 +150,7 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
             f"{api_host}/buy/browse/v1/item_summary/search",
             headers={"Authorization": f"Bearer {token}", "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"},
             params={"q": query, "limit": min(max(limit, 1), 10)},
-            timeout=15,
+            timeout=10,
         )
         if not resp.ok:
             return f"EBAY_API_ERROR ({resp.status_code}): {resp.text}"
@@ -247,10 +247,10 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
 
     with st.chat_message("assistant", avatar="✨"):
         with st.spinner("✨ Nexora AI is thinking..."):
-            history = [
-                types.Content(
-                    role="model" if m["role"] == "assistant" else "user",
-                    parts=[types.Part.from_text(text=m["content"])],
-                )
-                for m in st.session_state.messages
+            history = []
+            for m in st.session_state.messages:
+                if m["content"] != WELCOME_MSG:
+                    role_name = "model" if m["role"] == "assistant" else "user"
+                    history.append(
+                        types.Content(
     

@@ -87,7 +87,7 @@ def get_secret(name, default=None):
     return str(val).replace("\n", "").replace("\r", "").strip() if val else default
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]
 
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
@@ -130,12 +130,7 @@ def get_ebay_access_token():
         timeout=15,
     )
     if not resp.ok:
-        raise RuntimeError(
-            f"Token Error ({resp.status_code}) | ENV={EBAY_ENV} | "
-            f"ID_end=...{EBAY_CLIENT_ID[-8:]} (len={len(EBAY_CLIENT_ID)}) | "
-            f"SEC_start={EBAY_CLIENT_SECRET[:8]}... (len={len(EBAY_CLIENT_SECRET)}) | "
-            f"Details: {resp.text}"
-        )
+        raise RuntimeError(f"Token Error ({resp.status_code}): {resp.text}")
     data = resp.json()
     st.session_state["ebay_token_cache"] = {
         "access_token": data["access_token"],
@@ -169,6 +164,34 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
         return "\n\n".join(results)
     except Exception as e:
         return f"EBAY_API_ERROR: {str(e)}"
+
+def generate_with_fallback(history):
+    last_err = None
+    for model_name in GEMINI_MODELS:
+        try:
+            res = st.session_state.gemini.models.generate_content(
+                model=model_name,
+                contents=history,
+                config=types.GenerateContentConfig(
+                    system_instruction=(
+                        "You are Nexora AI. Reply in the user's language (Somali or English). "
+                        "CRITICAL RULE: Whenever the user asks about ANY product, price, or eBay, "
+                        "you MUST ALWAYS call `search_ebay_listings` first. "
+                        "If the tool returns 'EBAY_API_ERROR', show the EXACT technical error message to the user without summarizing it. "
+                        "Otherwise, display the exact product titles, prices, images, and eBay links returned by the tool."
+                    ),
+                    tools=[search_ebay_listings],
+                ),
+            )
+            return res.text or "No response generated."
+        except APIError as err:
+            last_err = err
+            if err.code in (404, 429, 500, 503):
+                continue
+            return f"⚠️ **API Error ({err.code}):** {err.message}"
+        except Exception as e:
+            return f"⚠️ **Error:** {str(e)}"
+    return f"⚠️ **Temporary High Demand ({last_err.code if last_err else '503'}):** Please try again in a moment."
 
 st.markdown("""
 <div class="nexora-header">
@@ -224,28 +247,8 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
                 for m in st.session_state.messages
                 if m["content"] != WELCOME_MSG
             ]
-            try:
-                res = st.session_state.gemini.models.generate_content(
-                    model=GEMINI_MODEL,
-                    contents=history,
-                    config=types.GenerateContentConfig(
-                        system_instruction=(
-                            "You are Nexora AI. Reply in the user's language (Somali or English). "
-                            "CRITICAL RULE: Whenever the user asks about ANY product, price, or eBay, "
-                            "you MUST ALWAYS call `search_ebay_listings` first. "
-                            "If the tool returns 'EBAY_API_ERROR', show the EXACT technical error message to the user without summarizing it. "
-                            "Otherwise, display the exact product titles, prices, images, and eBay links returned by the tool."
-                        ),
-                        tools=[search_ebay_listings],
-                    ),
-                )
-                reply = res.text or "No response generated."
-            except APIError as err:
-                reply = f"⚠️ **API Error ({err.code}):** {err.message}"
-            except Exception as e:
-                reply = f"⚠️ **Error:** {str(e)}"
+            reply = generate_with_fallback(history)
         st.markdown(reply)
 
     st.session_state.messages.append({"role": "assistant", "content": reply})
     st.rerun()
-    

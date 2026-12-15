@@ -87,7 +87,8 @@ def get_secret(name, default=None):
     return str(val).replace("\n", "").replace("\r", "").strip() if val else default
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODELS = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
+GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
+
 
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")

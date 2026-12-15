@@ -185,7 +185,11 @@ def generate_with_fallback(history, latest_prompt):
             return res.text or "No response generated."
         except APIError as err:
             last_err = err
-            if err.code in (404, 429, 500, 503):
+                    except APIError as err:
+            last_err = err
+            if err.code in (404, 429, 500, 503, 504):
+                continue
+                
                 continue
             return f"⚠️ **API Error ({err.code}):** {err.message}"
         except Exception as e:

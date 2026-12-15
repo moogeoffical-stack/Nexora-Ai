@@ -65,7 +65,6 @@ st.markdown(
         color: #f8fafc;
     }
 
-    /* Hide default Streamlit header/footer for cleaner look */
     header[data-testid="stHeader"] {
         background: transparent;
     }
@@ -161,7 +160,6 @@ st.markdown(
         margin-top: 4px;
     }
 
-    /* Chat Message Styling */
     [data-testid="stChatMessage"] {
         background: rgba(15, 23, 42, 0.6);
         border: 1px solid rgba(148, 163, 184, 0.15);
@@ -171,7 +169,6 @@ st.markdown(
         backdrop-filter: blur(8px);
     }
 
-    /* Button Styling */
     div.stButton > button {
         background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
         color: #ffffff;
@@ -228,7 +225,7 @@ st.markdown(
 )
 
 # =========================================================
-# 5. AI ENGINE & CHAT INTERFACE
+# 5. AI ENGINE & STREAMING CHAT INTERFACE
 # =========================================================
 
 SYSTEM_INSTRUCTION = """
@@ -263,24 +260,24 @@ if prompt:
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
-        with st.spinner("Nexora AI (NEX 102) is thinking..."):
-            try:
-                contents = []
-                for m in st.session_state.messages:
-                    role = "user" if m["role"] == "user" else "model"
-                    if contents and contents[-1].role == role:
-                        contents[-1].parts[0].text += "\n" + m["content"]
-                    else:
-                        if not contents and role == "model":
-                            continue
-                        contents.append(
-                            types.Content(
-                                role=role,
-                                parts=[types.Part.from_text(text=m["content"])],
-                            )
+        try:
+            contents = []
+            for m in st.session_state.messages:
+                role = "user" if m["role"] == "user" else "model"
+                if contents and contents[-1].role == role:
+                    contents[-1].parts[0].text += "\n" + m["content"]
+                else:
+                    if not contents and role == "model":
+                        continue
+                    contents.append(
+                        types.Content(
+                            role=role,
+                            parts=[types.Part.from_text(text=m["content"])],
                         )
+                    )
 
-                response = gemini.models.generate_content(
+            def response_generator():
+                stream = gemini.models.generate_content_stream(
                     model=GEMINI_MODEL,
                     contents=contents,
                     config=types.GenerateContentConfig(
@@ -289,9 +286,12 @@ if prompt:
                         max_output_tokens=2048,
                     ),
                 )
-                reply = response.text.strip()
-                st.markdown(reply)
-                st.session_state.messages.append({"role": "assistant", "content": reply})
+                for chunk in stream:
+                    if chunk.text:
+                        yield chunk.text
 
-            except Exception as e:
-                st.error(f"An error occurred: {e}")
+            reply = st.write_stream(response_generator())
+            st.session_state.messages.append({"role": "assistant", "content": reply})
+
+        except Exception as e:
+            st.error(f"An error occurred: {e}")

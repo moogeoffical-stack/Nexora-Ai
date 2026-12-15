@@ -166,7 +166,11 @@ def generate_with_fallback(history, latest_prompt):
                 config=types.GenerateContentConfig(
                     system_instruction="You are Nexora AI. Reply concisely in Somali or English. Include product titles, prices, images, and links for eBay results.",
                     tools=active_tools,
-                    thinking_config=types.ThinkingConfig(thinking_budget=0),
+                                    config=types.GenerateContentConfig(
+                    system_instruction="You are Nexora AI. Reply concisely in Somali or English. Include product titles, prices, images, and links for eBay results.",
+                    tools=active_tools,
+                ),
+                    
                 ),
             )
             return res.text or "No response generated."

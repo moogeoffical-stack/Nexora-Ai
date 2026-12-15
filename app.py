@@ -142,19 +142,21 @@ def search_ebay_products(query: str, max_results: int = 5):
             ensure_ascii=False,
         )
     except Exception as exc:
-        return json.dumps({"error": str(exc)}, ensure_ascii=False)
-    with st.container(border=True):
-    st.caption("✨ ENTERPRISE AI  |  🟢 SYSTEM ONLINE")
-    st.title("🤖 Nexora AI")
-    st.write(
-        "Universal Multilingual Enterprise Customer Support — Intelligent AI assistant fluent in English, Somali, Arabic, and 100+ global languages, connected to eBay search."
-    )
-    c1, c2, c3 = st.columns(3)
-    c1.metric("⚡ Neural Engine", "Enterprise AI")
-    c2.metric("🌍 Languages", "100+ Fluent")
-    c3.metric("🛒 eBay Status", "Connected")
+                return json.dumps({"error": str(exc)}, ensure_ascii=False)
+
+st.caption("✨ ENTERPRISE AI  |  🟢 SYSTEM ONLINE")
+st.title("🤖 Nexora AI")
+st.write(
+    "Universal Multilingual Enterprise Customer Support — Intelligent AI assistant fluent in English, Somali, Arabic, and 100+ global languages, connected to eBay search."
+)
+c1, c2, c3 = st.columns(3)
+c1.metric("⚡ Neural Engine", "Enterprise AI")
+c2.metric("🌍 Languages", "100+ Fluent")
+c3.metric("🛒 eBay Status", "Connected")
+st.divider()
 
 SYSTEM_INSTRUCTION = """
+
 You are Nexora AI, a professional multilingual enterprise customer support assistant.
 - Understand and respond fluently in the customer's language (English, Somali, Arabic, and 100+ languages).
 - When a user asks to find, price-check, or search products/items on eBay, call `search_ebay_products`.

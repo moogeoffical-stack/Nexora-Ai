@@ -107,7 +107,6 @@ WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? Ask me 
 
 if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
-
 def _ebay_hosts():
     domain = ".".join(["api", "ebay", "com"])
     sandbox_domain = ".".join(["api", "sandbox", "ebay", "com"])
@@ -244,13 +243,15 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user", avatar="👤"):
         st.markdown(prompt)
-
     with st.chat_message("assistant", avatar="✨"):
         with st.spinner("✨ Nexora AI is thinking..."):
             history = []
             for m in st.session_state.messages:
                 if m["content"] != WELCOME_MSG:
                     role_name = "model" if m["role"] == "assistant" else "user"
-                    history.append(
-                        types.Content(
-    
+                    part = types.Part.from_text(text=m["content"])
+                    history.append(types.Content(role=role_name, parts=[part]))
+            reply = generate_with_fallback(history, prompt)
+        st.markdown(reply)
+    st.session_state.messages.append({"role": "assistant", "content": reply})
+        

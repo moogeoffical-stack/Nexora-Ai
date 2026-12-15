@@ -5,15 +5,107 @@ import requests
 import streamlit as st
 from google import genai
 from google.genai import types
+from google.genai.errors import APIError
 
+# 1. Page Configuration
 st.set_page_config(
-    page_title="Nexora AI | Enterprise Support",
-    page_icon="🤖",
+    page_title="Nexora AI | Enterprise Support & Shopping",
+    page_icon="✨",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
+)
+
+# 2. Premium Enterprise UI Styling (Custom CSS)
+st.markdown(
+    """
+    <style>
+    @import url('https://googleapis.com');
+
+    html, body, [class*="css"] {
+        font-family: 'Inter', sans-serif;
+    }
+
+    /* Hide default Streamlit header & footer */
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+    header {background: transparent !important;}
+
+    /* Main container spacing */
+    .block-container {
+        padding-top: 2rem !important;
+        padding-bottom: 5rem !important;
+        max-width: 900px !important;
+    }
+
+    /* Custom Gradient Header Banner */
+    .nexora-header {
+        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+        border: 1px solid rgba(99, 102, 241, 0.3);
+        border-radius: 16px;
+        padding: 1.5rem 2rem;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .nexora-title {
+        font-size: 1.75rem;
+        font-weight: 700;
+        background: linear-gradient(90deg, #ffffff, #a5b4fc);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin: 0;
+    }
+    .nexora-subtitle {
+        color: #cbd5e1;
+        font-size: 0.9rem;
+        margin-top: 0.25rem;
+    }
+    .status-badge {
+        background: rgba(16, 185, 129, 0.15);
+        color: #34d399;
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        padding: 0.35rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    /* Chat Message Bubbles */
+    [data-testid="stChatMessage"] {
+        background-color: rgba(30, 41, 59, 0.55);
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        border-radius: 14px;
+        padding: 1rem 1.25rem;
+        margin-bottom: 0.75rem;
+        backdrop-filter: blur(8px);
+    }
+
+    /* Quick Prompt Buttons */
+    div.stButton > button {
+        background: rgba(30, 41, 59, 0.8);
+        color: #e2e8f0;
+        border: 1px solid rgba(99, 102, 241, 0.35);
+        border-radius: 10px;
+        padding: 0.5rem 0.85rem;
+        font-size: 0.85rem;
+        transition: all 0.2s ease;
+        width: 100%;
+    }
+    div.stButton > button:hover {
+        background: rgba(79, 70, 229, 0.3);
+        border-color: #818cf8;
+        color: #ffffff;
+        transform: translateY(-1px);
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 
+# 3. Secrets & Configuration
 def get_secret(name, default=None):
     try:
         value = st.secrets.get(name)
@@ -32,23 +124,24 @@ EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET")
 EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").strip().lower()
 
 if not GEMINI_API_KEY:
-    st.error("Please add GEMINI_API_KEY in your Streamlit Secrets settings.")
+    st.error("⚠️ Please add `GEMINI_API_KEY` in your Streamlit Secrets settings.")
     st.stop()
 
 if "gemini" not in st.session_state:
     st.session_state.gemini = genai.Client(api_key=GEMINI_API_KEY)
 
+WELCOME_MSG = (
+    "Welcome to **Nexora AI**! ✨ How can I assist you today?\n\n"
+    "I can answer enterprise support questions or search **live eBay listings** with real-time prices and links."
+)
+
 if "messages" not in st.session_state:
-    st.session_state.messages = [
-        {
-            "role": "assistant",
-            "content": "Welcome to **Nexora AI**! How can I assist you today? I can also search live **eBay** listings for you.",
-        }
-    ]
+    st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
 
 gemini = st.session_state.gemini
 
 
+# 4. Fixed eBay API Functions
 def _ebay_hosts():
     if EBAY_ENV == "sandbox":
         return "https://ebay.com", "https://ebay.com"
@@ -57,15 +150,13 @@ def _ebay_hosts():
 
 def get_ebay_access_token():
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
-        raise RuntimeError(
-            "Missing EBAY_CLIENT_ID or EBAY_CLIENT_SECRET in Streamlit Secrets."
-        )
+        raise RuntimeError("Missing EBAY_CLIENT_ID or EBAY_CLIENT_SECRET in Streamlit Secrets.")
 
     cached = st.session_state.get("ebay_token_cache")
     if cached and cached.get("expires_at", 0) > time.time():
         return cached["access_token"]
 
-    _, api_host = _ebay_hosts()
+    api_host, scope = _ebay_hosts()
     token_url = f"{api_host}/identity/v1/oauth2/token"
     basic_auth = base64.b64encode(
         f"{EBAY_CLIENT_ID}:{EBAY_CLIENT_SECRET}".encode("utf-8")
@@ -79,7 +170,7 @@ def get_ebay_access_token():
         },
         data={
             "grant_type": "client_credentials",
-            "scope": "https://ebay.com",
+            "scope": scope,
         },
         timeout=15,
     )
@@ -97,7 +188,7 @@ def search_ebay_listings(query: str, limit: int = 5) -> str:
     """Search live eBay product listings by keyword and return titles, prices, conditions, and links."""
     try:
         token = get_ebay_access_token()
-        _, api_host = _ebay_hosts()
+        api_host, _ = _ebay_hosts()
         search_url = f"{api_host}/buy/browse/v1/item_summary/search"
 
         resp = requests.get(
@@ -118,46 +209,95 @@ def search_ebay_listings(query: str, limit: int = 5) -> str:
         results = []
         for item in items:
             price = item.get("price", {})
-            results.append(
-                f"- {item.get('title')} | {price.get('value')} {price.get('currency')} | Condition: {item.get('condition', 'N/A')} | URL: {item.get('itemWebUrl')}"
-            )
+            title = item.get("title", "Unknown Item")
+            val = price.get("value", "N/A")
+            curr = price.get("currency", "USD")
+            cond = item.get("condition", "N/A")
+            url = item.get("itemWebUrl", "#")
+            results.append(f"- **{title}** | Price: **{val} {curr}** | Condition: {cond} | [View on eBay]({url})")
         return "\n".join(results)
     except Exception as e:
-        return f"eBay search failed: {str(e)}"
+        return f"eBay search error: {str(e)}"
 
 
-st.title("🤖 Nexora AI | Enterprise Support")
+# 5. Sidebar Controls
+with st.sidebar:
+    st.markdown("### ⚙️ Nexora AI Control Panel")
+    st.caption(f"Model: `{GEMINI_MODEL}`")
+    st.caption(f"eBay Mode: `{EBAY_ENV.upper()}`")
+    st.divider()
+    if st.button("🗑️ Clear Conversation", use_container_width=True):
+        st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
+        st.rerun()
+    st.divider()
+    st.markdown(
+        "**Tips:**\n"
+        "- Ask in Somali or English.\n"
+        "- Ask for live prices on eBay (e.g., *iPhone 15 Pro Max price on eBay*)."
+    )
 
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
 
-if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
+# 6. Top Enterprise Header
+st.markdown(
+    """
+    <div class="nexora-header">
+        <div>
+            <div class="nexora-title">✨ Nexora AI | Enterprise Support</div>
+            <div class="nexora-subtitle">Intelligent Assistant & Live eBay Marketplace Search</div>
+        </div>
+        <div class="status-badge">● System Online</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-    with st.chat_message("assistant"):
-        with st.spinner("Thinking..."):
-            history = [
-                types.Content(
-                    role="model" if m["role"] == "assistant" else "user",
-                    parts=[types.Part.from_text(text=m["content"])],
+
+# 7. Helper to Process Chat Input
+def process_user_message(user_text: str):
+    st.session_state.messages.append({"role": "user", "content": user_text})
+    with st.chat_message("user", avatar="👤"):
+        st.markdown(user_text)
+
+    with st.chat_message("assistant", avatar="✨"):
+        with st.spinner("Nexora AI is thinking..."):
+            # Build valid Gemini history (MUST start with 'user' role)
+            history = []
+            for m in st.session_state.messages:
+                if m["content"] == WELCOME_MSG:
+                    continue
+                role = "model" if m["role"] == "assistant" else "user"
+                history.append(
+                    types.Content(
+                        role=role,
+                        parts=[types.Part.from_text(text=m["content"])],
+                    )
                 )
-                for m in st.session_state.messages
-            ]
 
-            response = gemini.models.generate_content(
-                model=GEMINI_MODEL,
-                contents=history,
-                config=types.GenerateContentConfig(
-                    system_instruction=(
-                        "You are Nexora AI, a helpful enterprise support and shopping assistant. "
-                        "Use the search_ebay_listings tool whenever the user asks to find products, check prices, or search eBay."
+            try:
+                response = gemini.models.generate_content(
+                    model=GEMINI_MODEL,
+                    contents=history,
+                    config=types.GenerateContentConfig(
+                        system_instruction=(
+                            "You are Nexora AI, a polite, smart enterprise support and shopping assistant. "
+                            "Respond in the same language the user writes in (such as Somali or English). "
+                            "Use the search_ebay_listings tool whenever the user asks to find products, check prices, or search eBay. "
+                            "Format eBay results cleanly using bullet points with bold titles, prices, and clickable links."
+                        ),
+                        tools=[search_ebay_listings],
+                        temperature=0.4,
                     ),
-                    tools=[search_ebay_listings],
-                ),
-            )
-            reply = response.text or "I couldn't generate a response."
+                )
+                reply = response.text or "I couldn't generate a response. Please try again."
+            except APIError as api_err:
+                reply = f"⚠️ **Gemini API Error ({api_err.code}):** {api_err.message}"
+            except Exception as e:
+                reply = f"⚠️ **Unexpected Error:** {str(e)}"
+
             st.markdown(reply)
             st.session_state.messages.append({"role": "assistant", "content": reply})
+
+
+# 8. Render Chat History
+for msg in st.session_state.messages:
+    avatar = "✨" if msg["role"] == "assistant" else "👤"

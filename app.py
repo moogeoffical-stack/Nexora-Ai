@@ -107,7 +107,7 @@ WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? Ask me 
 
 if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
-              def _ebay_hosts():
+  def _ebay_hosts():
     domain = ".".join(["api", "ebay", "com"])
     sandbox_domain = ".".join(["api", "sandbox", "ebay", "com"])
     prod_host = "https://" + domain
@@ -155,7 +155,7 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
 def needs_ebay_tool(text: str) -> bool:
     keywords = ["ebay", "buy", "price", "shop", "product", "search", "iib", "qiimo", "qiimaha", "alaab", "raadi", "find", "$"]
     return any(k in text.lower() for k in keywords)
-    def generate_with_fallback(history, latest_prompt):
+def generate_with_fallback(history, latest_prompt):
     last_err = None
     active_tools = [search_ebay_listings] if needs_ebay_tool(latest_prompt) else None
     for model_name in GEMINI_MODELS:

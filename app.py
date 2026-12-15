@@ -83,8 +83,8 @@ def get_secret(name, default=None):
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 
-EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID")
-EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET")
+EBAY_CLIENT_ID = (get_secret("EBAY_CLIENT_ID") or "").strip()
+EBAY_CLIENT_SECRET = (get_secret("EBAY_CLIENT_SECRET") or "").strip()
 EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").strip().lower()
 
 if not GEMINI_API_KEY:
@@ -107,7 +107,7 @@ def _ebay_hosts():
 
 def get_ebay_access_token():
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
-        raise RuntimeError("Missing EBAY_CLIENT_ID or EBAY_CLIENT_SECRET.")
+        raise RuntimeError("Missing EBAY_CLIENT_ID or EBAY_CLIENT_SECRET in Streamlit Secrets.")
     cached = st.session_state.get("ebay_token_cache")
     if cached and cached.get("expires_at", 0) > time.time():
         return cached["access_token"]
@@ -119,7 +119,8 @@ def get_ebay_access_token():
         data={"grant_type": "client_credentials", "scope": scope},
         timeout=15,
     )
-    resp.raise_for_status()
+    if not resp.ok:
+        raise RuntimeError(f"Token Error ({resp.status_code}): {resp.text}")
     data = resp.json()
     st.session_state["ebay_token_cache"] = {
         "access_token": data["access_token"],
@@ -138,7 +139,8 @@ def search_ebay_listings(query: str, limit: int = 5) -> str:
             params={"q": query, "limit": min(max(limit, 1), 10)},
             timeout=15,
         )
-        resp.raise_for_status()
+        if not resp.ok:
+            return f"EBAY_API_ERROR ({resp.status_code}): {resp.text}"
         items = resp.json().get("itemSummaries", [])
         if not items:
             return f"No eBay listings found for '{query}'."
@@ -151,7 +153,7 @@ def search_ebay_listings(query: str, limit: int = 5) -> str:
             results.append(f"- **{title}** — **{p.get('value')} {p.get('currency')}** | [View on eBay]({item.get('itemWebUrl')}){img_md}")
         return "\n\n".join(results)
     except Exception as e:
-        return f"eBay search error: {str(e)}"
+        return f"EBAY_API_ERROR: {str(e)}"
 
 st.markdown("""
 <div class="nexora-header">
@@ -188,8 +190,9 @@ def run_chat(text: str):
                 system_instruction=(
                     "You are Nexora AI. Reply in the user's language (Somali or English). "
                     "CRITICAL RULE: Whenever the user asks about ANY product, price, or eBay, "
-                    "you MUST ALWAYS call `search_ebay_listings` first—never assume a product is unreleased or unavailable without searching eBay live. "
-                    "Display the exact product titles, prices, images, and eBay links returned by the tool."
+                    "you MUST ALWAYS call `search_ebay_listings` first. "
+                    "If the tool returns 'EBAY_API_ERROR', show the EXACT technical error message to the user so they can fix it. "
+                    "Otherwise, display the exact product titles, prices, images, and eBay links returned by the tool."
                 ),
                 tools=[search_ebay_listings],
             ),
@@ -226,3 +229,4 @@ if len(st.session_state.messages) == 1:
 if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
     run_chat(prompt)
     st.rerun()
+    

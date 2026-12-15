@@ -87,7 +87,7 @@ def get_secret(name, default=None):
     return str(val).replace("\n", "").replace("\r", "").strip() if val else default
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3-flash-preview"]
 
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
@@ -98,7 +98,10 @@ if not GEMINI_API_KEY:
     st.stop()
 
 if "gemini" not in st.session_state:
-    st.session_state.gemini = genai.Client(api_key=GEMINI_API_KEY)
+    st.session_state.gemini = genai.Client(
+        api_key=GEMINI_API_KEY,
+        http_options=types.HttpOptions(timeout=20000),
+    )
 
 WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? Ask me anything or search live **eBay** products below."
 
@@ -165,35 +168,38 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
     except Exception as e:
         return f"EBAY_API_ERROR: {str(e)}"
 
-def generate_with_fallback(history):
+def needs_ebay_tool(text: str) -> bool:
+    keywords = ["ebay", "buy", "price", "shop", "product", "search", "iib", "qiimo", "qiimaha", "alaab", "raadi", "find", "$"]
+    lower_text = text.lower()
+    return any(k in lower_text for k in keywords)
+
+def generate_with_fallback(history, latest_prompt):
     last_err = None
-    for attempt in range(2):
-        for model_name in GEMINI_MODELS:
-            try:
-                res = st.session_state.gemini.models.generate_content(
-                    model=model_name,
-                    contents=history,
-                    config=types.GenerateContentConfig(
-                        system_instruction=(
-                            "You are Nexora AI, a friendly and intelligent assistant. "
-                            "Always reply naturally in the user's language (Somali or English). "
-                            "For greetings (like 'Hello', 'Sidee tahay') or general questions, answer directly and warmly without calling any tool. "
-                            "ONLY call `search_ebay_listings` when the user specifically asks to search, buy, or check prices of a product/item on eBay. "
-                            "When displaying eBay results, include the exact product titles, prices, images, and links."
-                        ),
-                        tools=[search_ebay_listings],
+    active_tools = [search_ebay_listings] if needs_ebay_tool(latest_prompt) else None
+    for model_name in GEMINI_MODELS:
+        try:
+            res = st.session_state.gemini.models.generate_content(
+                model=model_name,
+                contents=history,
+                config=types.GenerateContentConfig(
+                    system_instruction=(
+                        "You are Nexora AI, a friendly and intelligent assistant. "
+                        "Always reply naturally in the user's language (Somali or English). "
+                        "For greetings (like 'Hello', 'Sidee tahay') or general questions, answer directly and warmly. "
+                        "When displaying eBay results from `search_ebay_listings`, include the exact product titles, prices, images, and links."
                     ),
-                )
-                return res.text or "No response generated."
-            except APIError as err:
-                last_err = err
-                if err.code in (404, 429, 500, 503):
-                    continue
-                return f"⚠️ **API Error ({err.code}):** {err.message}"
-            except Exception as e:
-                return f"⚠️ **Error:** {str(e)}"
-        time.sleep(1.5)
-    return f"⚠️ **Server Busy ({last_err.code if last_err else '503'}):** Please send your message again."
+                    tools=active_tools,
+                ),
+            )
+            return res.text or "No response generated."
+        except APIError as err:
+            last_err = err
+            if err.code in (404, 429, 500, 503):
+                continue
+            return f"⚠️ **API Error ({err.code}):** {err.message}"
+        except Exception as e:
+            return f"⚠️ **Error:** {str(e)}"
+    return f"⚠️ **Model Error ({last_err.code if last_err else 'Timeout'}):** {last_err.message if last_err else 'Please try again.'}"
 
 st.markdown("""
 <div class="nexora-header">
@@ -240,15 +246,11 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
         st.markdown(prompt)
 
     with st.chat_message("assistant", avatar="✨"):
-        with st.spinner("✨ Nexora AI is searching..."):
+        with st.spinner("✨ Nexora AI is thinking..."):
             history = [
                 types.Content(
                     role="model" if m["role"] == "assistant" else "user",
                     parts=[types.Part.from_text(text=m["content"])],
                 )
                 for m in st.session_state.messages
-                if m["content"] != WELCOME_MSG
-            ]
-            reply = generate_with_fallback(history)
-        st.markdown(reply)
-
+    

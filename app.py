@@ -75,17 +75,18 @@ def get_secret(name, default=None):
     try:
         val = st.secrets.get(name)
         if val:
-            return val
+            return str(val).replace("\n", "").replace("\r", "").strip()
     except Exception:
         pass
-    return os.getenv(name, default)
+    val = os.getenv(name, default)
+    return str(val).replace("\n", "").replace("\r", "").strip() if val else default
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 
-EBAY_CLIENT_ID = (get_secret("EBAY_CLIENT_ID") or "").strip()
-EBAY_CLIENT_SECRET = (get_secret("EBAY_CLIENT_SECRET") or "").strip()
-EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").strip().lower()
+EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
+EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
+EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").lower()
 
 if not GEMINI_API_KEY:
     st.error("⚠️ Please add GEMINI_API_KEY in Streamlit Secrets.")
@@ -124,7 +125,12 @@ def get_ebay_access_token():
         timeout=15,
     )
     if not resp.ok:
-        raise RuntimeError(f"Token Error ({resp.status_code}): {resp.text}")
+        raise RuntimeError(
+            f"Token Error ({resp.status_code}) | ENV={EBAY_ENV} | "
+            f"ID_end=...{EBAY_CLIENT_ID[-8:]} (len={len(EBAY_CLIENT_ID)}) | "
+            f"SEC_start={EBAY_CLIENT_SECRET[:8]}... (len={len(EBAY_CLIENT_SECRET)}) | "
+            f"Details: {resp.text}"
+        )
     data = resp.json()
     st.session_state["ebay_token_cache"] = {
         "access_token": data["access_token"],
@@ -195,7 +201,7 @@ def run_chat(text: str):
                     "You are Nexora AI. Reply in the user's language (Somali or English). "
                     "CRITICAL RULE: Whenever the user asks about ANY product, price, or eBay, "
                     "you MUST ALWAYS call `search_ebay_listings` first. "
-                    "If the tool returns 'EBAY_API_ERROR', show the EXACT technical error message to the user so they can fix it. "
+                    "If the tool returns 'EBAY_API_ERROR', show the EXACT technical error message to the user without summarizing it. "
                     "Otherwise, display the exact product titles, prices, images, and eBay links returned by the tool."
                 ),
                 tools=[search_ebay_listings],

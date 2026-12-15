@@ -63,7 +63,7 @@ gemini = st.session_state.gemini
 def _ebay_hosts():
     if EBAY_ENV == "sandbox":
         return "https://ebay.com", "https://ebay.com"
-    return "https://api.ebay.com", "https://api.ebay.com"
+    return "https://ebay.com", "https://ebay.com"
 
 
 def get_ebay_access_token() -> str:
@@ -289,4 +289,4 @@ st.markdown(
         </div>
         <div class="nex-stats-grid">
             <div class="nex-stat-card">
-    
+                <div class="nex-stat-value">⚡ Neural Engine</div>

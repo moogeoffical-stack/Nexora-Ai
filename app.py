@@ -107,14 +107,55 @@ WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? Ask me 
 
 if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
-    def _ebay_hosts():
-    
-      def needs_ebay_tool(text: str) -> bool:
-    keywords = ["ebay", "buy", "price", "shop", "product", "search", "iib", "qiimo", "qiimaha", "alaab", "raadi", "find", "$"]
-    lower_text = text.lower()
-    return any(k in lower_text for k in keywords)
+              def _ebay_hosts():
+    domain = ".".join(["api", "ebay", "com"])
+    sandbox_domain = ".".join(["api", "sandbox", "ebay", "com"])
+    prod_host = "https://" + domain
+    sandbox_host = "https://" + sandbox_domain
+    scope = prod_host + "/oauth/api_scope"
+    return (sandbox_host, scope) if EBAY_ENV == "sandbox" else (prod_host, scope)
 
-def generate_with_fallback(history, latest_prompt):
+def get_ebay_access_token():
+    if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
+        raise RuntimeError("Missing EBAY_CLIENT_ID or EBAY_CLIENT_SECRET in Streamlit Secrets.")
+    cached = st.session_state.get("ebay_token_cache")
+    if cached and cached.get("expires_at", 0) > time.time():
+        return cached["access_token"]
+    api_host, scope = _ebay_hosts()
+    auth = base64.b64encode(f"{EBAY_CLIENT_ID}:{EBAY_CLIENT_SECRET}".encode()).decode()
+    resp = requests.post(f"{api_host}/identity/v1/oauth2/token", headers={"Content-Type": "application/x-www-form-urlencoded", "Authorization": f"Basic {auth}"}, data={"grant_type": "client_credentials", "scope": scope}, timeout=10)
+    if not resp.ok:
+        raise RuntimeError(f"Token Error ({resp.status_code}): {resp.text}")
+    data = resp.json()
+    st.session_state["ebay_token_cache"] = {"access_token": data["access_token"], "expires_at": time.time() + int(data.get("expires_in", 7200)) - 60}
+    return data["access_token"]
+
+def search_ebay_listings(query: str, limit: int = 3) -> str:
+    """Search live eBay product listings by keyword."""
+    try:
+        token = get_ebay_access_token()
+        api_host, _ = _ebay_hosts()
+        resp = requests.get(f"{api_host}/buy/browse/v1/item_summary/search", headers={"Authorization": f"Bearer {token}", "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"}, params={"q": query, "limit": min(max(limit, 1), 10)}, timeout=10)
+        if not resp.ok:
+            return f"EBAY_API_ERROR ({resp.status_code}): {resp.text}"
+        items = resp.json().get("itemSummaries", [])
+        if not items:
+            return f"No eBay listings found for '{query}'."
+        results = []
+        for item in items:
+            p = item.get("price", {})
+            title = item.get("title", "Item")
+            img = item.get("image", {}).get("imageUrl", "")
+            img_md = f"\n  ![{title}]({img})" if img else ""
+            results.append(f"- **{title}** — **{p.get('value')} {p.get('currency')}** | [View on eBay]({item.get('itemWebUrl')}){img_md}")
+        return "\n\n".join(results)
+    except Exception as e:
+        return f"EBAY_API_ERROR: {str(e)}"
+
+def needs_ebay_tool(text: str) -> bool:
+    keywords = ["ebay", "buy", "price", "shop", "product", "search", "iib", "qiimo", "qiimaha", "alaab", "raadi", "find", "$"]
+    return any(k in text.lower() for k in keywords)
+    def generate_with_fallback(history, latest_prompt):
     last_err = None
     active_tools = [search_ebay_listings] if needs_ebay_tool(latest_prompt) else None
     for model_name in GEMINI_MODELS:
@@ -192,3 +233,4 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
             reply = generate_with_fallback(history, prompt)
         st.markdown(reply)
     st.session_state.messages.append({"role": "assistant", "content": reply})
+            

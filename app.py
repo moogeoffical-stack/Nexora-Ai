@@ -168,20 +168,20 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
         return f"EBAY_API_ERROR: {str(e)}"
 
 def needs_ebay_tool(text: str) -> bool:
-    keywords = ["ebay", "buy", "price", "shop", "product", "search", "iib", "qiimo", "qiimaha", "alaab", "raadi", "find", "$"]
-    return any(k in text.lower() for k in keywords)
-
-def generate_with_fallback(history, latest_prompt):
+    def generate_with_fallback(history, latest_prompt):
     last_err = None
-    active_tools = [search_ebay_listings] if needs_ebay_tool(latest_prompt) else None
     for model_name in GEMINI_MODELS:
         try:
             res = st.session_state.gemini.models.generate_content(
                 model=model_name,
                 contents=history,
                 config=types.GenerateContentConfig(
-                    system_instruction="You are Nexora AI. Reply concisely in Somali or English. Include product titles, prices, images, and links for eBay results.",
-                    tools=active_tools,
+                    system_instruction=(
+                        "You are Nexora AI. Reply concisely in Somali or English. "
+                        "ALWAYS call the `search_ebay_listings` tool whenever a user asks about any product, model, or price—never assume a product does not exist. "
+                        "Only display the exact product titles, prices, images, and links returned by the tool. Never invent fake links or image URLs."
+                    ),
+                    tools=[search_ebay_listings],
                 ),
             )
             return res.text or "No response generated."
@@ -193,6 +193,7 @@ def generate_with_fallback(history, latest_prompt):
         except Exception as e:
             return f"⚠️ **Error:** {str(e)}"
     return f"⚠️ **Model Error ({last_err.code if last_err else 'Timeout'}):** {last_err.message if last_err else 'Please try again.'}"
+                    
 
 st.markdown("""
 <div class="nexora-header">

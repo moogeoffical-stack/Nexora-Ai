@@ -12,7 +12,7 @@ st.set_page_config(
     page_title="Nexora AI | Enterprise Support & Shopping",
     page_icon="✨",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 # 2. Premium Enterprise UI Styling (Custom CSS)
@@ -25,79 +25,78 @@ st.markdown(
         font-family: 'Inter', sans-serif;
     }
 
-    /* Hide default Streamlit header & footer */
+    /* Hide default Streamlit footer */
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header {background: transparent !important;}
 
     /* Main container spacing */
     .block-container {
-        padding-top: 2rem !important;
-        padding-bottom: 5rem !important;
-        max-width: 900px !important;
+        padding-top: 1.5rem !important;
+        padding-bottom: 6rem !important;
+        max-width: 880px !important;
     }
 
     /* Custom Gradient Header Banner */
     .nexora-header {
         background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
-        border: 1px solid rgba(99, 102, 241, 0.3);
-        border-radius: 16px;
-        padding: 1.5rem 2rem;
+        border: 1px solid rgba(99, 102, 241, 0.35);
+        border-radius: 18px;
+        padding: 1.4rem 1.75rem;
         margin-bottom: 1.5rem;
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35);
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 1rem;
     }
     .nexora-title {
-        font-size: 1.75rem;
+        font-size: 1.6rem;
         font-weight: 700;
-        background: linear-gradient(90deg, #ffffff, #a5b4fc);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
+        color: #ffffff;
         margin: 0;
+        line-height: 1.25;
     }
     .nexora-subtitle {
         color: #cbd5e1;
-        font-size: 0.9rem;
-        margin-top: 0.25rem;
+        font-size: 0.88rem;
+        margin-top: 0.35rem;
     }
     .status-badge {
         background: rgba(16, 185, 129, 0.15);
         color: #34d399;
-        border: 1px solid rgba(16, 185, 129, 0.4);
-        padding: 0.35rem 0.75rem;
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        padding: 0.4rem 0.85rem;
         border-radius: 9999px;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         font-weight: 600;
+        white-space: nowrap;
     }
 
     /* Chat Message Bubbles */
     [data-testid="stChatMessage"] {
-        background-color: rgba(30, 41, 59, 0.55);
-        border: 1px solid rgba(148, 163, 184, 0.15);
+        background-color: rgba(30, 41, 59, 0.65);
+        border: 1px solid rgba(148, 163, 184, 0.18);
         border-radius: 14px;
-        padding: 1rem 1.25rem;
+        padding: 1rem 1.2rem;
         margin-bottom: 0.75rem;
-        backdrop-filter: blur(8px);
     }
 
     /* Quick Prompt Buttons */
     div.stButton > button {
-        background: rgba(30, 41, 59, 0.8);
+        background: rgba(30, 41, 59, 0.85);
         color: #e2e8f0;
-        border: 1px solid rgba(99, 102, 241, 0.35);
+        border: 1px solid rgba(99, 102, 241, 0.4);
         border-radius: 10px;
-        padding: 0.5rem 0.85rem;
+        padding: 0.55rem 0.9rem;
         font-size: 0.85rem;
         transition: all 0.2s ease;
         width: 100%;
     }
     div.stButton > button:hover {
-        background: rgba(79, 70, 229, 0.3);
+        background: rgba(79, 70, 229, 0.35);
         border-color: #818cf8;
         color: #ffffff;
-        transform: translateY(-1px);
     }
     </style>
     """,
@@ -124,7 +123,7 @@ EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET")
 EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").strip().lower()
 
 if not GEMINI_API_KEY:
-    st.error("⚠️ Please add `GEMINI_API_KEY` in your Streamlit Secrets settings.")
+    st.error("⚠️ Please add GEMINI_API_KEY in your Streamlit Secrets settings.")
     st.stop()
 
 if "gemini" not in st.session_state:
@@ -132,7 +131,7 @@ if "gemini" not in st.session_state:
 
 WELCOME_MSG = (
     "Welcome to **Nexora AI**! ✨ How can I assist you today?\n\n"
-    "I can answer enterprise support questions or search **live eBay listings** with real-time prices and links."
+    "I can answer enterprise support questions or search **live eBay listings** with real-time prices, images, and links."
 )
 
 if "messages" not in st.session_state:
@@ -141,7 +140,7 @@ if "messages" not in st.session_state:
 gemini = st.session_state.gemini
 
 
-# 4. Fixed eBay API Functions
+# 4. eBay API Functions
 def _ebay_hosts():
     if EBAY_ENV == "sandbox":
         return "https://ebay.com", "https://ebay.com"
@@ -185,7 +184,7 @@ def get_ebay_access_token():
 
 
 def search_ebay_listings(query: str, limit: int = 5) -> str:
-    """Search live eBay product listings by keyword and return titles, prices, conditions, and links."""
+    """Search live eBay product listings by keyword and return titles, prices, conditions, images, and links."""
     try:
         token = get_ebay_access_token()
         api_host, _ = _ebay_hosts()
@@ -214,8 +213,12 @@ def search_ebay_listings(query: str, limit: int = 5) -> str:
             curr = price.get("currency", "USD")
             cond = item.get("condition", "N/A")
             url = item.get("itemWebUrl", "#")
-            results.append(f"- **{title}** | Price: **{val} {curr}** | Condition: {cond} | [View on eBay]({url})")
-        return "\n".join(results)
+            img_url = item.get("image", {}).get("imageUrl", "")
+            img_md = f"\n  ![{title}]({img_url})" if img_url else ""
+            results.append(
+                f"- **{title}** — **{val} {curr}** ({cond}) | [View on eBay]({url}){img_md}"
+            )
+        return "\n\n".join(results)
     except Exception as e:
         return f"eBay search error: {str(e)}"
 
@@ -260,7 +263,6 @@ def process_user_message(user_text: str):
 
     with st.chat_message("assistant", avatar="✨"):
         with st.spinner("Nexora AI is thinking..."):
-            # Build valid Gemini history (MUST start with 'user' role)
             history = []
             for m in st.session_state.messages:
                 if m["content"] == WELCOME_MSG:
@@ -282,7 +284,7 @@ def process_user_message(user_text: str):
                             "You are Nexora AI, a polite, smart enterprise support and shopping assistant. "
                             "Respond in the same language the user writes in (such as Somali or English). "
                             "Use the search_ebay_listings tool whenever the user asks to find products, check prices, or search eBay. "
-                            "Format eBay results cleanly using bullet points with bold titles, prices, and clickable links."
+                            "Preserve the product image markdown links, bold titles, prices, and eBay links returned by the tool."
                         ),
                         tools=[search_ebay_listings],
                         temperature=0.4,
@@ -301,3 +303,4 @@ def process_user_message(user_text: str):
 # 8. Render Chat History
 for msg in st.session_state.messages:
     avatar = "✨" if msg["role"] == "assistant" else "👤"
+    with st.chat_message(msg["role"], avatar=avatar):

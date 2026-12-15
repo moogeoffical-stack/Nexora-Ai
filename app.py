@@ -55,6 +55,11 @@ header {background: transparent !important;}
     border-radius: 14px;
     padding: 1rem 1.2rem;
 }
+[data-testid="stChatMessage"] img {
+    max-width: 180px !important;
+    border-radius: 10px;
+    margin-top: 6px;
+}
 div.stButton > button {
     background: rgba(239, 68, 68, 0.15);
     color: #fca5a5;
@@ -138,7 +143,7 @@ def get_ebay_access_token():
     }
     return data["access_token"]
 
-def search_ebay_listings(query: str, limit: int = 5) -> str:
+def search_ebay_listings(query: str, limit: int = 3) -> str:
     """Search live eBay product listings by keyword."""
     try:
         token = get_ebay_access_token()
@@ -182,38 +187,6 @@ if len(st.session_state.messages) > 1:
             st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
             st.rerun()
 
-def run_chat(text: str):
-    st.session_state.messages.append({"role": "user", "content": text})
-    history = [
-        types.Content(
-            role="model" if m["role"] == "assistant" else "user",
-            parts=[types.Part.from_text(text=m["content"])],
-        )
-        for m in st.session_state.messages
-        if m["content"] != WELCOME_MSG
-    ]
-    try:
-        res = st.session_state.gemini.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=history,
-            config=types.GenerateContentConfig(
-                system_instruction=(
-                    "You are Nexora AI. Reply in the user's language (Somali or English). "
-                    "CRITICAL RULE: Whenever the user asks about ANY product, price, or eBay, "
-                    "you MUST ALWAYS call `search_ebay_listings` first. "
-                    "If the tool returns 'EBAY_API_ERROR', show the EXACT technical error message to the user without summarizing it. "
-                    "Otherwise, display the exact product titles, prices, images, and eBay links returned by the tool."
-                ),
-                tools=[search_ebay_listings],
-            ),
-        )
-        reply = res.text or "No response generated."
-    except APIError as err:
-        reply = f"⚠️ **API Error ({err.code}):** {err.message}"
-    except Exception as e:
-        reply = f"⚠️ **Error:** {str(e)}"
-    st.session_state.messages.append({"role": "assistant", "content": reply})
-
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"], avatar="✨" if msg["role"] == "assistant" else "👤"):
         st.markdown(msg["content"])
@@ -237,5 +210,42 @@ if len(st.session_state.messages) == 1:
     """, unsafe_allow_html=True)
 
 if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
-    run_chat(prompt)
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user", avatar="👤"):
+        st.markdown(prompt)
+
+    with st.chat_message("assistant", avatar="✨"):
+        with st.spinner("✨ Nexora AI ayaa raadinaya..."):
+            history = [
+                types.Content(
+                    role="model" if m["role"] == "assistant" else "user",
+                    parts=[types.Part.from_text(text=m["content"])],
+                )
+                for m in st.session_state.messages
+                if m["content"] != WELCOME_MSG
+            ]
+            try:
+                res = st.session_state.gemini.models.generate_content(
+                    model=GEMINI_MODEL,
+                    contents=history,
+                    config=types.GenerateContentConfig(
+                        system_instruction=(
+                            "You are Nexora AI. Reply in the user's language (Somali or English). "
+                            "CRITICAL RULE: Whenever the user asks about ANY product, price, or eBay, "
+                            "you MUST ALWAYS call `search_ebay_listings` first. "
+                            "If the tool returns 'EBAY_API_ERROR', show the EXACT technical error message to the user without summarizing it. "
+                            "Otherwise, display the exact product titles, prices, images, and eBay links returned by the tool."
+                        ),
+                        tools=[search_ebay_listings],
+                    ),
+                )
+                reply = res.text or "No response generated."
+            except APIError as err:
+                reply = f"⚠️ **API Error ({err.code}):** {err.message}"
+            except Exception as e:
+                reply = f"⚠️ **Error:** {str(e)}"
+        st.markdown(reply)
+
+    st.session_state.messages.append({"role": "assistant", "content": reply})
     st.rerun()
+    

@@ -100,10 +100,12 @@ if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
 
 def _ebay_hosts():
-    scope = "https://ebay.com"
+    prod_host = "https://" + "https://ebay.com"
+    sandbox_host = "https://" + "https://ebay.com"
+    scope = prod_host + "/oauth/api_scope"
     if EBAY_ENV == "sandbox":
-        return "https://ebay.com", scope
-    return "https://ebay.com", scope
+        return sandbox_host, scope
+    return prod_host, scope
 
 def get_ebay_access_token():
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:

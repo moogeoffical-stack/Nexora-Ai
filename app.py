@@ -87,7 +87,7 @@ def get_secret(name, default=None):
     return str(val).replace("\n", "").replace("\r", "").strip() if val else default
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3-flash-preview"]
+GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
 
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
@@ -248,5 +248,7 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
                 )
                 for m in st.session_state.messages
                 if m["content"] != WELCOME_MSG
-]
-    
+            ]
+            reply = generate_with_fallback(history)
+        st.markdown(reply)
+

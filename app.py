@@ -89,7 +89,6 @@ def get_secret(name, default=None):
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
 GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
 
-
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
 EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").lower()
@@ -167,8 +166,7 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
     except Exception as e:
         return f"EBAY_API_ERROR: {str(e)}"
 
-def needs_ebay_tool(text: str) -> bool:
-    def generate_with_fallback(history, latest_prompt):
+def generate_with_fallback(history, latest_prompt):
     last_err = None
     for model_name in GEMINI_MODELS:
         try:
@@ -193,7 +191,6 @@ def needs_ebay_tool(text: str) -> bool:
         except Exception as e:
             return f"⚠️ **Error:** {str(e)}"
     return f"⚠️ **Model Error ({last_err.code if last_err else 'Timeout'}):** {last_err.message if last_err else 'Please try again.'}"
-                    
 
 st.markdown("""
 <div class="nexora-header">

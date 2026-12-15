@@ -87,7 +87,7 @@ def get_secret(name, default=None):
     return str(val).replace("\n", "").replace("\r", "").strip() if val else default
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
+GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
 
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
@@ -107,6 +107,7 @@ WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? Ask me 
 
 if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
+
 def _ebay_hosts():
     domain = ".".join(["api", "ebay", "com"])
     sandbox_domain = ".".join(["api", "sandbox", "ebay", "com"])
@@ -123,11 +124,19 @@ def get_ebay_access_token():
         return cached["access_token"]
     api_host, scope = _ebay_hosts()
     auth = base64.b64encode(f"{EBAY_CLIENT_ID}:{EBAY_CLIENT_SECRET}".encode()).decode()
-    resp = requests.post(f"{api_host}/identity/v1/oauth2/token", headers={"Content-Type": "application/x-www-form-urlencoded", "Authorization": f"Basic {auth}"}, data={"grant_type": "client_credentials", "scope": scope}, timeout=10)
+    resp = requests.post(
+        f"{api_host}/identity/v1/oauth2/token",
+        headers={"Content-Type": "application/x-www-form-urlencoded", "Authorization": f"Basic {auth}"},
+        data={"grant_type": "client_credentials", "scope": scope},
+        timeout=10,
+    )
     if not resp.ok:
         raise RuntimeError(f"Token Error ({resp.status_code}): {resp.text}")
     data = resp.json()
-    st.session_state["ebay_token_cache"] = {"access_token": data["access_token"], "expires_at": time.time() + int(data.get("expires_in", 7200)) - 60}
+    st.session_state["ebay_token_cache"] = {
+        "access_token": data["access_token"],
+        "expires_at": time.time() + int(data.get("expires_in", 7200)) - 60,
+    }
     return data["access_token"]
 
 def search_ebay_listings(query: str, limit: int = 3) -> str:
@@ -135,7 +144,12 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
     try:
         token = get_ebay_access_token()
         api_host, _ = _ebay_hosts()
-        resp = requests.get(f"{api_host}/buy/browse/v1/item_summary/search", headers={"Authorization": f"Bearer {token}", "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"}, params={"q": query, "limit": min(max(limit, 1), 10)}, timeout=10)
+        resp = requests.get(
+            f"{api_host}/buy/browse/v1/item_summary/search",
+            headers={"Authorization": f"Bearer {token}", "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"},
+            params={"q": query, "limit": min(max(limit, 1), 10)},
+            timeout=10,
+        )
         if not resp.ok:
             return f"EBAY_API_ERROR ({resp.status_code}): {resp.text}"
         items = resp.json().get("itemSummaries", [])
@@ -155,6 +169,7 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
 def needs_ebay_tool(text: str) -> bool:
     keywords = ["ebay", "buy", "price", "shop", "product", "search", "iib", "qiimo", "qiimaha", "alaab", "raadi", "find", "$"]
     return any(k in text.lower() for k in keywords)
+
 def generate_with_fallback(history, latest_prompt):
     last_err = None
     active_tools = [search_ebay_listings] if needs_ebay_tool(latest_prompt) else None
@@ -166,11 +181,6 @@ def generate_with_fallback(history, latest_prompt):
                 config=types.GenerateContentConfig(
                     system_instruction="You are Nexora AI. Reply concisely in Somali or English. Include product titles, prices, images, and links for eBay results.",
                     tools=active_tools,
-                                    config=types.GenerateContentConfig(
-                    system_instruction="You are Nexora AI. Reply concisely in Somali or English. Include product titles, prices, images, and links for eBay results.",
-                    tools=active_tools,
-                ),
-                    
                 ),
             )
             return res.text or "No response generated."
@@ -237,4 +247,3 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
             reply = generate_with_fallback(history, prompt)
         st.markdown(reply)
     st.session_state.messages.append({"role": "assistant", "content": reply})
-            

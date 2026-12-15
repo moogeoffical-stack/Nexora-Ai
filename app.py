@@ -81,7 +81,7 @@ def get_secret(name, default=None):
     return os.getenv(name, default)
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET")
@@ -221,4 +221,4 @@ if len(st.session_state.messages) == 1:
 if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
     run_chat(prompt)
     st.rerun()
-    
+        

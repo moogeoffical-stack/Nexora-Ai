@@ -107,7 +107,7 @@ WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? Ask me 
 
 if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
-  def _ebay_hosts():
+def _ebay_hosts():
     domain = ".".join(["api", "ebay", "com"])
     sandbox_domain = ".".join(["api", "sandbox", "ebay", "com"])
     prod_host = "https://" + domain

@@ -19,7 +19,7 @@ header {background: transparent !important;}
     border: 1px solid rgba(99, 102, 241, 0.35);
     border-radius: 18px;
     padding: 1.4rem 1.75rem;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -35,6 +35,20 @@ header {background: transparent !important;}
     font-size: 0.78rem;
     font-weight: 600;
 }
+.feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.85rem;
+    margin: 1rem 0 1.25rem 0;
+}
+.feature-card {
+    background: rgba(30, 41, 59, 0.55);
+    border: 1px solid rgba(99, 102, 241, 0.25);
+    border-radius: 14px;
+    padding: 1rem 1.15rem;
+}
+.feature-title {color: #e2e8f0; font-weight: 600; font-size: 0.92rem; margin-bottom: 0.25rem;}
+.feature-desc {color: #94a3b8; font-size: 0.8rem; line-height: 1.4;}
 [data-testid="stChatMessage"] {
     background-color: rgba(30, 41, 59, 0.65);
     border: 1px solid rgba(148, 163, 184, 0.18);
@@ -42,15 +56,16 @@ header {background: transparent !important;}
     padding: 1rem 1.2rem;
 }
 div.stButton > button {
-    background: rgba(30, 41, 59, 0.85);
-    color: #e2e8f0;
-    border: 1px solid rgba(99, 102, 241, 0.4);
+    background: rgba(239, 68, 68, 0.15);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.4);
     border-radius: 10px;
-    width: 100%;
+    font-size: 0.82rem;
+    padding: 0.35rem 0.85rem;
 }
 div.stButton > button:hover {
-    background: rgba(79, 70, 229, 0.35);
-    border-color: #818cf8;
+    background: rgba(239, 68, 68, 0.3);
+    border-color: #f87171;
     color: #ffffff;
 }
 </style>
@@ -66,7 +81,10 @@ def get_secret(name, default=None):
     return os.getenv(name, default)
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-3.5-flash-lite")
+if GEMINI_MODEL == "gemini-2.5-flash":
+    GEMINI_MODEL = "gemini-3.5-flash-lite"
+
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET")
 EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").strip().lower()
@@ -78,7 +96,7 @@ if not GEMINI_API_KEY:
 if "gemini" not in st.session_state:
     st.session_state.gemini = genai.Client(api_key=GEMINI_API_KEY)
 
-WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? I can also search live **eBay** listings."
+WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? Ask me anything or search live **eBay** products below."
 
 if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
@@ -136,12 +154,6 @@ def search_ebay_listings(query: str, limit: int = 5) -> str:
     except Exception as e:
         return f"eBay search error: {str(e)}"
 
-with st.sidebar:
-    st.markdown("### ⚙️ Nexora AI")
-    if st.button("🗑️ Clear Chat"):
-        st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
-        st.rerun()
-
 st.markdown("""
 <div class="nexora-header">
     <div>
@@ -151,6 +163,13 @@ st.markdown("""
     <div class="status-badge">● System Online</div>
 </div>
 """, unsafe_allow_html=True)
+
+if len(st.session_state.messages) > 1:
+    _, clear_col = st.columns([5, 1.5])
+    with clear_col:
+        if st.button("🗑️ Clear Chat", use_container_width=True):
+            st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
+            st.rerun()
 
 def run_chat(text: str):
     st.session_state.messages.append({"role": "user", "content": text})
@@ -183,19 +202,22 @@ for msg in st.session_state.messages:
         st.markdown(msg["content"])
 
 if len(st.session_state.messages) == 1:
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        if st.button("📱 iPhone 15 Pro eBay"):
-            run_chat("iPhone 15 Pro eBay imisa ayaa la siiyaa?")
-            st.rerun()
-    with c2:
-        if st.button("💻 MacBook Air M2"):
-            run_chat("Search eBay for MacBook Air M2")
-            st.rerun()
-    with c3:
-        if st.button("🎧 Sony XM5"):
-            run_chat("Find Sony WH-1000XM5 on eBay")
-            st.rerun()
+    st.markdown("""
+    <div class="feature-grid">
+        <div class="feature-card">
+            <div class="feature-title">🛍️ Live eBay Search</div>
+            <div class="feature-desc">Compare real-time product prices, images, and direct links from eBay.</div>
+        </div>
+        <div class="feature-card">
+            <div class="feature-title">⚡ Instant Support</div>
+            <div class="feature-desc">24/7 enterprise-grade AI assistance for customer and business queries.</div>
+        </div>
+        <div class="feature-card">
+            <div class="feature-title">🌍 Multilingual AI</div>
+            <div class="feature-desc">Communicate naturally in Somali, English, or any preferred language.</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
 if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
     run_chat(prompt)

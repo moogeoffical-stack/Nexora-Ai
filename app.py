@@ -1,6 +1,7 @@
 import base64
 import datetime as dt
 import os
+import re
 import time
 from typing import Any
 
@@ -163,8 +164,8 @@ def save_interaction(question: str, answer: str) -> None:
 # ---- eBay API ----
 def ebay_hosts():
     if EBAY_ENV == "sandbox":
-        return "https://ebay.com"
-    return "https://ebay.com"
+        return "https://api.sandbox.ebay.com"
+    return "https://api.ebay.com"
 
 
 def get_ebay_access_token() -> str:
@@ -188,7 +189,8 @@ def get_ebay_access_token() -> str:
         },
         data={
             "grant_type": "client_credentials",
-            "scope": "https://ebay.com",
+            # eBay's OAuth scope is the production API scope for both environments.
+            "scope": "https://api.ebay.com/oauth/api_scope",
         },
         timeout=20,
     )
@@ -222,6 +224,7 @@ def extract_image(item: dict) -> str:
         if thumb.get("imageUrl"):
             return thumb["imageUrl"]
 
+    # Some item responses expose additional image objects.
     images = item.get("additionalImages") or []
     for extra in images:
         if extra.get("imageUrl"):
@@ -291,7 +294,6 @@ def looks_like_product_search(text: str) -> bool:
         "product", "products", "search", "find", "iphone", "ipad",
         "macbook", "laptop", "phone", "samsung", "playstation",
         "xbox", "camera", "headphones", "show me",
-        "qiimo", "qiimaha", "iib", "alaab", "raadi",
     )
     return any(term in lower for term in terms)
 
@@ -315,4 +317,3 @@ def ask_gemini(question: str, product_context: str = "") -> str:
     system_instruction = (
         f"You are Nexora AI, representing {st.session_state.company_name}. "
         f"Company information and policies: {st.session_state.company_context}\n"
-        "Respond in the same language as the customer (Somali or English). Be professional, clear, "

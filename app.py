@@ -159,9 +159,7 @@ def save_interaction(question: str, answer: str) -> None:
         except Exception as exc:
             st.session_state.local_logs[0]["Status"] = "Supabase save failed"
             st.session_state["last_supabase_error"] = str(exc)
-
-
-# ---- eBay API ----
+    # ---- eBay API ----
 def ebay_hosts():
     if EBAY_ENV == "sandbox":
         return "https://ebay.com"
@@ -284,7 +282,9 @@ def search_ebay_listings(query: str, limit: int = 5) -> list[dict[str, Any]]:
         })
 
     return normalized
-    def looks_like_product_search(text: str) -> bool:
+
+
+def looks_like_product_search(text: str) -> bool:
     """Conservative intent detection for product/price/marketplace queries."""
     lower = text.lower()
     terms = (
@@ -342,8 +342,6 @@ def ask_gemini(question: str, product_context: str = "") -> str:
     )
     text = getattr(response, "text", None)
     return text.strip() if text else "I could not generate a response. Please try again."
-
-
 # ---- UI helpers ----
 def render_products(products: list[dict]) -> None:
     if not products:
@@ -553,4 +551,38 @@ if prompt:
             product_context = ""
             try:
                 if looks_like_product_search(prompt):
-        
+                    with st.spinner("Searching eBay listings..."):
+                        products = search_ebay_listings(prompt, limit=5)
+                    product_context = make_product_context(products)
+
+                with st.spinner("Nexora AI is preparing a response..."):
+                    answer = ask_gemini(prompt, product_context)
+
+                st.markdown(answer)
+                if products:
+                    render_products(products)
+                elif looks_like_product_search(prompt):
+                    st.info("No matching eBay listings were returned for this search.")
+
+            except requests.RequestException as exc:
+                answer = (
+                    "I could not reach the eBay service right now. "
+                    "Please try again shortly."
+                )
+                st.error(f"Network/API connection error: {exc}")
+                st.markdown(answer)
+            except Exception as exc:
+                answer = (
+                    "I encountered a technical issue while processing that request. "
+                    "Please try again or contact the administrator."
+                )
+                st.error(f"Technical error: {exc}")
+                st.markdown(answer)
+
+    st.session_state.messages.append({
+        "role": "assistant",
+        "content": answer,
+        "products": products,
+    })
+    save_interaction(prompt, answer)
+    

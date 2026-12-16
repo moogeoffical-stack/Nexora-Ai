@@ -711,7 +711,39 @@ with tab_analytics:
 
 # -------------------- COMPANY SETTINGS --------------------
 
+
+# -------------------- COMPANY SETTINGS --------------------
+
 with tab_settings:
     st.markdown("### 🏢 Company Configuration")
     st.caption(
-        "Set the company name and approved information u
+        "Set the company name and approved information "
+        "used by Nexora AI."
+    )
+
+    with st.form("company_settings_form"):
+        new_name = st.text_input(
+            "Company Name",
+            value=st.session_state.company_name,
+        )
+
+        new_context = st.text_area(
+            "Company Knowledge & Support Policies",
+            value=st.session_state.company_context,
+            height=180,
+        )
+
+        submitted = st.form_submit_button(
+            "💾 Save Company Settings",
+            use_container_width=True,
+        )
+
+    if submitted:
+        st.session_state.company_name = (
+            new_name.strip() or "Nexora Enterprise"
+        )
+        st.session_state.company_context = new_context.strip()
+
+        st.success("Company settings updated for this session.")
+        st.rerun()
+        

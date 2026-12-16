@@ -717,4 +717,17 @@ if prompt:
 
         with st.spinner("Nexora AI is responding..."):
             answer = ask_gemini()
-            
+         
+    except Exception as exc:
+        answer = "Waan ka xumahay, cilad ayaa dhacday. Fadlan mar kale isku day."
+        st.session_state.last_app_error = str(exc)
+
+    st.session_state.messages.append({
+        "role": "assistant",
+        "content": answer,
+        "products": products,
+    })
+
+    save_interaction(prompt, answer)
+    st.rerun()
+    

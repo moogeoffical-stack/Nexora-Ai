@@ -263,19 +263,25 @@ def ask_gemini(question: str, product_context: str = "") -> str:
         prompt_txt += "\n\nVerified eBay results:\n" + product_context
     history.append(types.Content(role="user", parts=[types.Part.from_text(text=prompt_txt)]))
 
-    for attempt in range(2):
+    models_to_try = [GEMINI_MODEL, "gemini-4-hydrogen", "gemini-3.8-flash"]
+    last_err = None
+
+    for mdl in models_to_try:
         try:
             res = st.session_state.gemini_client.models.generate_content(
-                model=GEMINI_MODEL,
+                model=mdl,
                 contents=history,
                 config=types.GenerateContentConfig(system_instruction=sys_inst, temperature=0.3, max_output_tokens=600),
             )
             if res.text and res.text.strip():
                 return res.text.strip()
         except Exception as exc:
-            if attempt == 0 and ("429" in str(exc) or "quota" in str(exc).lower()):
-                time.sleep(2)
-                continue
+            last_err = exc
+            time.sleep(1)
+            continue
+
+    raise RuntimeError(f"All AI models are temporarily busy: {last_err}")
+    
             raise exc
     raise RuntimeError("Empty response from Gemini.")
 

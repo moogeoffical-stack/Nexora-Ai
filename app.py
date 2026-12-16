@@ -1,250 +1,3 @@
-import base64
-import datetime
-import os
-import time
-import requests
-import streamlit as st
-from google import genai
-from google.genai import types
-from google.genai.errors import APIError
-
-try:
-    from supabase import create_client
-except ImportError:
-    create_client = None
-
-st.set_page_config(
-    page_title="Nexora AI | Enterprise Intelligence Platform",
-    page_icon="✨",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
-
-st.markdown("""
-<style>
-#MainMenu, footer {visibility: hidden;}
-header {background: transparent !important;}
-.stApp {
-    background: radial-gradient(circle at top right, #1e1b4b 0%, #090d16 48%, #04060b 100%);
-    color: #f8fafc;
-}
-.block-container {
-    padding-top: 1.4rem !important;
-    max-width: 960px !important;
-}
-[data-testid="stSidebar"] {
-    background: rgba(15, 23, 42, 0.92) !important;
-    border-right: 1px solid rgba(99, 102, 241, 0.25);
-}
-.sidebar-brand {
-    padding: 0.8rem 0.4rem 1.1rem 0.4rem;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.15);
-    margin-bottom: 1rem;
-}
-.sidebar-title {
-    font-size: 1.45rem;
-    font-weight: 700;
-    color: #a5b4fc;
-}
-.sidebar-badge {
-    display: inline-block;
-    margin-top: 0.3rem;
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: #c7d2fe;
-    background: rgba(99, 102, 241, 0.18);
-    border: 1px solid rgba(99, 102, 241, 0.4);
-    padding: 0.18rem 0.55rem;
-    border-radius: 6px;
-}
-.nexora-header {
-    background: linear-gradient(135deg, rgba(30, 27, 75, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%);
-    border: 1px solid rgba(129, 140, 248, 0.35);
-    box-shadow: 0 12px 32px -10px rgba(79, 70, 229, 0.4);
-    border-radius: 20px;
-    padding: 1.5rem 1.9rem;
-    margin-bottom: 1.4rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-.nexora-title {
-    font-size: 1.7rem;
-    font-weight: 700;
-    color: #ffffff;
-    margin: 0;
-}
-.nexora-subtitle {
-    color: #cbd5e1;
-    font-size: 0.9rem;
-    margin-top: 0.3rem;
-}
-.status-pill {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: rgba(16, 185, 129, 0.14);
-    color: #34d399;
-    border: 1px solid rgba(16, 185, 129, 0.45);
-    padding: 0.4rem 0.95rem;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 600;
-}
-.kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-}
-.kpi-card {
-    background: rgba(30, 41, 59, 0.55);
-    border: 1px solid rgba(129, 140, 248, 0.28);
-    border-radius: 16px;
-    padding: 1.2rem 1.4rem;
-}
-.kpi-label {
-    color: #94a3b8;
-    font-size: 0.78rem;
-    font-weight: 600;
-    text-transform: uppercase;
-}
-.kpi-value {
-    color: #ffffff;
-    font-size: 1.75rem;
-    font-weight: 700;
-    margin-top: 0.3rem;
-}
-.kpi-sub {
-    color: #34d399;
-    font-size: 0.76rem;
-    margin-top: 0.25rem;
-}
-.feature-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 1rem;
-    margin: 1.1rem 0 1.5rem 0;
-}
-.feature-card {
-    background: rgba(30, 41, 59, 0.48);
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 16px;
-    padding: 1.2rem;
-}
-.feature-title {
-    color: #f1f5f9;
-    font-weight: 600;
-    font-size: 0.96rem;
-    margin-bottom: 0.3rem;
-}
-.feature-desc {
-    color: #94a3b8;
-    font-size: 0.82rem;
-    line-height: 1.45;
-}
-[data-testid="stChatMessage"] {
-    background: rgba(15, 23, 42, 0.75);
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 16px;
-    padding: 1.1rem 1.35rem;
-    margin-bottom: 0.8rem;
-}
-[data-testid="stChatMessage"] img {
-    max-width: 190px !important;
-    border-radius: 12px;
-    margin-top: 8px;
-}
-div.stButton > button {
-    background: rgba(99, 102, 241, 0.16);
-    color: #c7d2fe;
-    border: 1px solid rgba(99, 102, 241, 0.38);
-    border-radius: 10px;
-    font-size: 0.83rem;
-    font-weight: 500;
-    padding: 0.45rem 0.9rem;
-}
-div.stButton > button:hover {
-    background: rgba(99, 102, 241, 0.34);
-    border-color: #818cf8;
-    color: #ffffff;
-}
-</style>
-""", unsafe_allow_html=True)
-
-def get_secret(name, default=None):
-    try:
-        val = st.secrets.get(name)
-        if val:
-            return str(val).replace("\n", "").replace("\r", "").strip()
-    except Exception:
-        pass
-    val = os.getenv(name, default)
-    return str(val).replace("\n", "").replace("\r", "").strip() if val else default
-
-GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
-
-EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
-EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
-EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").lower()
-
-SUPABASE_URL = get_secret("SUPABASE_URL", "")
-SUPABASE_KEY = get_secret("SUPABASE_KEY", "")
-
-if not GEMINI_API_KEY:
-    st.error("⚠️ Please add GEMINI_API_KEY in Render Environment Variables or Streamlit Secrets.")
-    st.stop()
-
-if "gemini" not in st.session_state:
-    st.session_state.gemini = genai.Client(
-        api_key=GEMINI_API_KEY,
-        http_options=types.HttpOptions(timeout=45000),
-    )
-
-supabase_client = None
-if create_client and SUPABASE_URL and SUPABASE_KEY:
-    try:
-        supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY)
-    except Exception:
-        supabase_client = None
-
-if "company_name" not in st.session_state:
-    st.session_state.company_name = "Nexora Enterprise"
-if "company_context" not in st.session_state:
-    st.session_state.company_context = "We provide 24/7 enterprise AI support, global product sourcing, and instant customer resolution."
-if "ebay_searches_count" not in st.session_state:
-    st.session_state.ebay_searches_count = 0
-if "local_logs" not in st.session_state:
-    st.session_state.local_logs = []
-
-def get_welcome_msg():
-    return (
-        f"Welcome to **{st.session_state.company_name}** powered by **Nexora AI** ✨\n\n"
-        "How can I assist your business today? Ask any customer support question in **Somali or English**, "
-        "or request live **eBay marketplace pricing & inventory**."
-    )
-
-if "messages" not in st.session_state:
-    st.session_state.messages = [{"role": "assistant", "content": get_welcome_msg()}]
-
-def log_interaction(query_text, response_text):
-    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    st.session_state.local_logs.insert(0, {
-        "Time": timestamp,
-        "Company": st.session_state.company_name,
-        "Customer Query": query_text[:90] + ("..." if len(query_text) > 90 else ""),
-        "Status": "Resolved"
-    })
-    if supabase_client:
-        try:
-            supabase_client.table("nexora_logs").insert({
-                "company_name": st.session_state.company_name,
-                "user_query": query_text,
-                "ai_response": response_text
-            }).execute()
-        except Exception:
-            pass
 def _ebay_hosts():
     domain = ".".join(["api", "ebay", "com"])
     sandbox_domain = ".".join(["api", "sandbox", "ebay", "com"])
@@ -337,8 +90,7 @@ def generate_with_fallback(history):
         except Exception as e:
             return f"⚠️ **Error:** {str(e)}"
     return f"⚠️ **Model Error ({last_err.code if last_err else 'Timeout'}):** {last_err.message if last_err else 'Please try again.'}"
-
-with st.sidebar:
+        with st.sidebar:
     st.markdown("""
     <div class="sidebar-brand">
         <div class="sidebar-title">✨ Nexora AI</div>
@@ -465,4 +217,37 @@ elif page == "📊 Enterprise Analytics":
         try:
             db_data = supabase_client.table("nexora_logs").select("created_at, company_name, user_query").order("id", desc=True).limit(15).execute()
             if db_data.data:
-    
+                st.dataframe(db_data.data, use_container_width=True)
+            else:
+                st.info("No cloud logs recorded yet. Start chatting to populate Supabase analytics.")
+        except Exception as e:
+            st.warning(f"Showing local session logs: {e}")
+            if st.session_state.local_logs:
+                st.dataframe(st.session_state.local_logs, use_container_width=True)
+    else:
+        if st.session_state.local_logs:
+            st.dataframe(st.session_state.local_logs, use_container_width=True)
+        else:
+            st.info("No interactions yet in this session. Ask a question in the AI Support tab to see live analytics.")
+
+elif page == "🏢 Company Settings":
+    st.subheader("🏢 White-Label Enterprise Configuration")
+    st.caption("Customize how Nexora AI represents a client company during live demonstrations.")
+
+    with st.form("company_settings_form"):
+        new_name = st.text_input("Client Company Name", value=st.session_state.company_name)
+        new_context = st.text_area(
+            "Company Knowledge Base & Policies",
+            value=st.session_state.company_context,
+            height=140,
+            help="Enter return policies, shipping rules, working hours, or company services."
+        )
+        submitted = st.form_submit_button("💾 Save & Apply Branding")
+        if submitted:
+            st.session_state.company_name = new_name.strip() or "Nexora Enterprise"
+            st.session_state.company_context = new_context.strip()
+            st.session_state.messages = [{"role": "assistant", "content": get_welcome_msg()}]
+            st.success(f"✅ Branding updated for **{st.session_state.company_name}**!")
+            time.sleep(0.6)
+            st.rerun()
+                     

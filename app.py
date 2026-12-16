@@ -94,7 +94,7 @@ EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
 EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").lower()
 
 if not GEMINI_API_KEY:
-    st.error("⚠️ Please add GEMINI_API_KEY in Streamlit Secrets.")
+    st.error("⚠️ Please add GEMINI_API_KEY in Secrets / Environment Variables.")
     st.stop()
 
 if "gemini" not in st.session_state:
@@ -118,7 +118,7 @@ def _ebay_hosts():
 
 def get_ebay_access_token():
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
-        raise RuntimeError("Missing EBAY_CLIENT_ID or EBAY_CLIENT_SECRET in Streamlit Secrets.")
+        raise RuntimeError("Missing EBAY_CLIENT_ID or EBAY_CLIENT_SECRET.")
     cached = st.session_state.get("ebay_token_cache")
     if cached and cached.get("expires_at", 0) > time.time():
         return cached["access_token"]
@@ -166,7 +166,7 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
     except Exception as e:
         return f"EBAY_API_ERROR: {str(e)}"
 
-def generate_with_fallback(history, latest_prompt):
+def generate_with_fallback(history):
     last_err = None
     for model_name in GEMINI_MODELS:
         try:
@@ -244,5 +244,6 @@ if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
                     role_name = "model" if m["role"] == "assistant" else "user"
                     part = types.Part.from_text(text=m["content"])
                     history.append(types.Content(role=role_name, parts=[part]))
-            reply = generate_with_fallback(history, prompt)
+            reply = generate_with_fallback(history)
         st.markdown(reply)
+    st.session_state.messages.append({"role": "assistant", "content": reply})

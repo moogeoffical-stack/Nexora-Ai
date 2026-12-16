@@ -341,4 +341,3 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
             return f"No eBay listings found for '{query}'."
         results = []
         for item in items:
-    

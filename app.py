@@ -865,4 +865,4 @@ with tab_settings:
             new_context.strip()
         )
 
-        st.success(
+        st.success()

@@ -846,4 +846,7 @@ if prompt:
 
             with st.chat_message(
                 "assistant",
-                avatar="✨
+                with st.chat_message(
+    "assistant",
+    avatar="✨",
+):

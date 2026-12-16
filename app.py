@@ -716,5 +716,5 @@ if prompt:
             product_context = make_product_context(products)
 
         with st.spinner("Nexora AI is responding..."):
-            answer = ask_gemini(
+            answer = ask_gemini()
             

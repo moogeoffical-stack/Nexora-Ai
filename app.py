@@ -702,6 +702,7 @@ if prompt:
         "products": [],
     })
 
+    
     products = []
     product_context = ""
 
@@ -716,10 +717,11 @@ if prompt:
             product_context = make_product_context(products)
 
         with st.spinner("Nexora AI is responding..."):
-            answer = ask_gemini()
-         
+            answer = ask_gemini(prompt, product_context)
+
     except Exception as exc:
-        answer = "Waan ka xumahay, cilad ayaa dhacday. Fadlan mar kale isku day."
+        st.error(f"Nexora AI Error: {type(exc).__name__}: {exc}")
+        answer = "Waan ka xumahay, cilad ayaa dhacday."
         st.session_state.last_app_error = str(exc)
 
     st.session_state.messages.append({
@@ -730,4 +732,4 @@ if prompt:
 
     save_interaction(prompt, answer)
     st.rerun()
-    
+        

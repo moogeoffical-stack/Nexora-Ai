@@ -269,5 +269,133 @@ def render_products(products: list[dict]) -> None:
     if not products:
         return
     st.markdown("#### 🛍️ eBay Product Results")
-    for p in products:
+        for p in products:
         with st.container(border=True):
+            c1, c2 = st.columns([1, 3])
+            with c1:
+                if p.get("image"):
+                    st.image(p["image"], use_container_width=True)
+            with c2:
+                st.markdown(f"**{p['title']}**")
+                if p.get("price") is not None:
+                    st.write(f"**Price:** {p['price']} {p['currency']}")
+                st.write(f"**Condition:** {p['condition']}")
+                url = p.get("url", "")
+                if url.startswith("https://"):
+                    st.markdown(f"[Open eBay listing]({url})")
+
+quick_prompt = None
+with st.sidebar:
+    st.markdown("## ✨ Nexora AI")
+    st.caption("ENTERPRISE AI PLATFORM")
+    st.divider()
+    if st.button("🤝 Enterprise Capabilities", use_container_width=True):
+        quick_prompt = "Explain how Nexora AI helps a large company's customer support team."
+    if st.button("🌍 Somali Support Demo", use_container_width=True):
+        quick_prompt = "Asc, ii sharax adeegyada aad macaamiisha u qaban karto."
+    if st.button("🛍️ eBay Product Demo", use_container_width=True):
+        quick_prompt = "iPhone 15 Pro eBay imisa ayay siisaa?"
+    st.divider()
+    if st.button("🗑️ Reset Conversation", use_container_width=True):
+        st.session_state.messages = [{
+            "role": "assistant",
+            "content": f"Welcome to **{st.session_state.company_name}** ✨\n\nHow can I help you today?",
+            "products": [],
+        }]
+        st.rerun()
+    st.divider()
+    st.caption(f"🏢 Client: {st.session_state.company_name}")
+    st.caption("☁️ Supabase: " + ("Connected" if supabase_client else "Not connected"))
+    st.caption(f"🛍️ eBay: {EBAY_ENV.upper()}")
+
+st.markdown(f"""
+<div class="nexora-hero">
+  <div class="nexora-small">ENTERPRISE AI PLATFORM</div>
+  <div class="nexora-title">✨ {st.session_state.company_name}</div>
+  <div class="nexora-subtitle">Intelligent Customer Support · Multilingual AI · eBay Commerce</div>
+</div>
+""", unsafe_allow_html=True)
+
+s1, s2, s3 = st.columns(3)
+s1.success("● Application Online")
+s2.info(f"AI Model: {GEMINI_MODEL}")
+if supabase_client:
+    s3.success("Database Connected")
+else:
+    s3.warning("Database Not Connected")
+
+tab_chat, tab_analytics, tab_settings = st.tabs([
+    "💬 AI Support & Commerce",
+    "📊 Enterprise Analytics",
+    "🏢 Company Settings",
+])
+
+with tab_chat:
+    h_col, c_col = st.columns([4, 1])
+    with h_col:
+        st.markdown("### 💬 Customer Conversation")
+    with c_col:
+        if st.button("🗑️ Masax", use_container_width=True):
+            st.session_state.messages = [{
+                "role": "assistant",
+                "content": f"Welcome to **{st.session_state.company_name}** ✨\n\nHow can I help you today?",
+                "products": [],
+            }]
+            st.rerun()
+
+    for m in st.session_state.messages:
+        with st.chat_message(m["role"], avatar="✨" if m["role"] == "assistant" else "👤"):
+            st.markdown(m["content"])
+            if m.get("products"):
+                render_products(m["products"])
+
+    user_input = st.chat_input(f"Message {st.session_state.company_name}...")
+    prompt = quick_prompt or user_input
+
+    if prompt:
+        st.session_state.messages.append({"role": "user", "content": prompt, "products": []})
+        products = []
+        p_ctx = ""
+        try:
+            if looks_like_product_search(prompt):
+                with st.spinner("Searching eBay..."):
+                    products = search_ebay_listings(prompt, limit=5)
+                p_ctx = make_product_context(products)
+            with st.spinner("Nexora AI is responding..."):
+                answer = ask_gemini(prompt, p_ctx)
+            st.session_state.last_app_error = ""
+        except Exception as exc:
+            st.session_state.last_app_error = f"{type(exc).__name__}: {exc}"
+            st.error(f"Error: {exc}")
+            answer = "Waan ka xumahay, cilad ayaa dhacday. Fadlan mar kale isku day."
+
+        st.session_state.messages.append({"role": "assistant", "content": answer, "products": products})
+        save_interaction(prompt, answer)
+        st.rerun()
+
+with tab_analytics:
+    q_cnt = sum(1 for m in st.session_state.messages if m["role"] == "user")
+    a_cnt = sum(1 for m in st.session_state.messages if m["role"] == "assistant")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Customer Questions", q_cnt)
+    c2.metric("AI Responses", a_cnt)
+    c3.metric("eBay Searches", st.session_state.ebay_searches_count)
+    st.divider()
+    if st.session_state.local_logs:
+        st.dataframe(st.session_state.local_logs, use_container_width=True)
+    else:
+        st.info("No interactions recorded yet.")
+    if st.session_state.last_app_error:
+        st.code(st.session_state.last_app_error)
+
+with tab_settings:
+    st.markdown("### 🏢 Company Configuration")
+    with st.form("company_settings_form"):
+        new_name = st.text_input("Company Name", value=st.session_state.company_name)
+        new_ctx = st.text_area("Company Knowledge Base & Policies", value=st.session_state.company_context, height=180)
+        if st.form_submit_button("💾 Save Company Settings", type="primary", use_container_width=True):
+            st.session_state.company_name = new_name.strip() or "Nexora Enterprise"
+            st.session_state.company_context = new_ctx.strip()
+            st.success("✅ Company settings updated!")
+            st.rerun()
+

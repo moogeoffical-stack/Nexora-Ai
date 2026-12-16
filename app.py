@@ -419,4 +419,7 @@ with tab_settings:
             st.session_state.company_context = new_ctx.strip()
             st.success("✅ Enterprise settings updated!")
             st.rerun()
-        
+        # --- EBAY URL FIX ---
+def ebay_host() -> str:
+    return "https://ebay.com" if EBAY_ENV == "sandbox" else "https://ebay.com"
+    

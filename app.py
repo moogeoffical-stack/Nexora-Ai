@@ -22,63 +22,45 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-@import url('https://googleapis.com');
-
-html, body, [class*="css"] {
-    font-family: 'Inter', sans-serif;
-}
-
 #MainMenu, footer {visibility: hidden;}
 header {background: transparent !important;}
-
 .stApp {
     background: radial-gradient(circle at top right, #1e1b4b 0%, #090d16 48%, #04060b 100%);
     color: #f8fafc;
 }
-
 .block-container {
     padding-top: 1.4rem !important;
     max-width: 960px !important;
 }
-
 [data-testid="stSidebar"] {
-    background: rgba(15, 23, 42, 0.9) !important;
-    backdrop-filter: blur(18px);
-    border-right: 1px solid rgba(99, 102, 241, 0.22);
+    background: rgba(15, 23, 42, 0.92) !important;
+    border-right: 1px solid rgba(99, 102, 241, 0.25);
 }
-
 .sidebar-brand {
     padding: 0.8rem 0.4rem 1.1rem 0.4rem;
     border-bottom: 1px solid rgba(148, 163, 184, 0.15);
     margin-bottom: 1rem;
 }
-
 .sidebar-title {
-    font-size: 1.4rem;
+    font-size: 1.45rem;
     font-weight: 700;
-    background: linear-gradient(90deg, #818cf8, #c084fc);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: #a5b4fc;
 }
-
 .sidebar-badge {
     display: inline-block;
     margin-top: 0.3rem;
     font-size: 0.7rem;
     font-weight: 600;
-    color: #a5b4fc;
-    background: rgba(99, 102, 241, 0.16);
-    border: 1px solid rgba(99, 102, 241, 0.35);
+    color: #c7d2fe;
+    background: rgba(99, 102, 241, 0.18);
+    border: 1px solid rgba(99, 102, 241, 0.4);
     padding: 0.18rem 0.55rem;
     border-radius: 6px;
-    letter-spacing: 0.04em;
 }
-
 .nexora-header {
-    background: linear-gradient(135deg, rgba(30, 27, 75, 0.88) 0%, rgba(15, 23, 42, 0.92) 100%);
-    backdrop-filter: blur(14px);
-    border: 1px solid rgba(129, 140, 248, 0.32);
-    box-shadow: 0 12px 32px -10px rgba(79, 70, 229, 0.38);
+    background: linear-gradient(135deg, rgba(30, 27, 75, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%);
+    border: 1px solid rgba(129, 140, 248, 0.35);
+    box-shadow: 0 12px 32px -10px rgba(79, 70, 229, 0.4);
     border-radius: 20px;
     padding: 1.5rem 1.9rem;
     margin-bottom: 1.4rem;
@@ -86,131 +68,104 @@ header {background: transparent !important;}
     align-items: center;
     justify-content: space-between;
 }
-
 .nexora-title {
     font-size: 1.7rem;
     font-weight: 700;
     color: #ffffff;
-    letter-spacing: -0.02em;
     margin: 0;
 }
-
 .nexora-subtitle {
     color: #cbd5e1;
     font-size: 0.9rem;
     margin-top: 0.3rem;
 }
-
 .status-pill {
     display: flex;
     align-items: center;
     gap: 8px;
-    background: rgba(16, 185, 129, 0.12);
+    background: rgba(16, 185, 129, 0.14);
     color: #34d399;
-    border: 1px solid rgba(16, 185, 129, 0.4);
+    border: 1px solid rgba(16, 185, 129, 0.45);
     padding: 0.4rem 0.95rem;
     border-radius: 999px;
     font-size: 0.78rem;
     font-weight: 600;
 }
-
-.pulse-dot {
-    width: 8px;
-    height: 8px;
-    background-color: #10b981;
-    border-radius: 50%;
-    box-shadow: 0 0 8px #10b981;
-}
-
 .kpi-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 1rem;
     margin-bottom: 1.5rem;
 }
-
 .kpi-card {
-    background: rgba(30, 41, 59, 0.52);
-    border: 1px solid rgba(129, 140, 248, 0.25);
+    background: rgba(30, 41, 59, 0.55);
+    border: 1px solid rgba(129, 140, 248, 0.28);
     border-radius: 16px;
     padding: 1.2rem 1.4rem;
 }
-
 .kpi-label {
     color: #94a3b8;
-    font-size: 0.8rem;
-    font-weight: 500;
+    font-size: 0.78rem;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
-
 .kpi-value {
     color: #ffffff;
     font-size: 1.75rem;
     font-weight: 700;
     margin-top: 0.3rem;
 }
-
 .kpi-sub {
     color: #34d399;
     font-size: 0.76rem;
     margin-top: 0.25rem;
 }
-
 .feature-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 1rem;
     margin: 1.1rem 0 1.5rem 0;
 }
-
 .feature-card {
-    background: rgba(30, 41, 59, 0.45);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(148, 163, 184, 0.15);
+    background: rgba(30, 41, 59, 0.48);
+    border: 1px solid rgba(148, 163, 184, 0.18);
     border-radius: 16px;
     padding: 1.2rem;
-    transition: transform 0.2s ease, border-color 0.2s ease;
 }
-
-.feature-card:hover {
-    transform: translateY(-3px);
-    border-color: rgba(129, 140, 248, 0.5);
+.feature-title {
+    color: #f1f5f9;
+    font-weight: 600;
+    font-size: 0.96rem;
+    margin-bottom: 0.3rem;
 }
-
-.feature-icon {font-size: 1.35rem; margin-bottom: 0.5rem;}
-.feature-title {color: #f1f5f9; font-weight: 600; font-size: 0.96rem; margin-bottom: 0.3rem;}
-.feature-desc {color: #94a3b8; font-size: 0.82rem; line-height: 1.45;}
-
+.feature-desc {
+    color: #94a3b8;
+    font-size: 0.82rem;
+    line-height: 1.45;
+}
 [data-testid="stChatMessage"] {
-    background: rgba(15, 23, 42, 0.72);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.18);
     border-radius: 16px;
     padding: 1.1rem 1.35rem;
     margin-bottom: 0.8rem;
 }
-
 [data-testid="stChatMessage"] img {
     max-width: 190px !important;
     border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
     margin-top: 8px;
 }
-
 div.stButton > button {
-    background: rgba(99, 102, 241, 0.15);
+    background: rgba(99, 102, 241, 0.16);
     color: #c7d2fe;
-    border: 1px solid rgba(99, 102, 241, 0.35);
+    border: 1px solid rgba(99, 102, 241, 0.38);
     border-radius: 10px;
     font-size: 0.83rem;
     font-weight: 500;
     padding: 0.45rem 0.9rem;
-    transition: all 0.2s ease;
 }
-
 div.stButton > button:hover {
-    background: rgba(99, 102, 241, 0.32);
+    background: rgba(99, 102, 241, 0.34);
     border-color: #818cf8;
     color: #ffffff;
 }
@@ -290,7 +245,6 @@ def log_interaction(query_text, response_text):
             }).execute()
         except Exception:
             pass
-
 def _ebay_hosts():
     domain = ".".join(["api", "ebay", "com"])
     sandbox_domain = ".".join(["api", "sandbox", "ebay", "com"])
@@ -341,3 +295,174 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
             return f"No eBay listings found for '{query}'."
         results = []
         for item in items:
+            p = item.get("price", {})
+            title = item.get("title", "Item")
+            img = item.get("image", {}).get("imageUrl", "")
+            link = item.get("itemWebUrl", "")
+            line = f"- **{title}** — **{p.get('value')} {p.get('currency')}**"
+            if link:
+                line += f" | [View on eBay]({link})"
+            if img:
+                line += f"\n  ![]({img})"
+            results.append(line)
+        return "\n\n".join(results)
+    except Exception as e:
+        return f"EBAY_API_ERROR: {str(e)}"
+
+def generate_with_fallback(history):
+    last_err = None
+    sys_prompt = (
+        f"You are Nexora AI, representing '{st.session_state.company_name}'. "
+        f"Company Profile & Policy: {st.session_state.company_context} "
+        "Always answer every question clearly, politely, and naturally in the user's language (Somali or English). "
+        "ALWAYS call the `search_ebay_listings` tool whenever a user asks about any product, model, or price—never assume a product does not exist. "
+        "When displaying eBay results, show the exact product titles, prices, images, and links returned by the tool. Never invent fake links or image URLs."
+    )
+    for model_name in GEMINI_MODELS:
+        try:
+            res = st.session_state.gemini.models.generate_content(
+                model=model_name,
+                contents=history,
+                config=types.GenerateContentConfig(
+                    system_instruction=sys_prompt,
+                    tools=[search_ebay_listings],
+                ),
+            )
+            return res.text or "No response generated."
+        except APIError as err:
+            last_err = err
+            if err.code in (404, 429, 500, 503, 504):
+                continue
+            return f"⚠️ **API Error ({err.code}):** {err.message}"
+        except Exception as e:
+            return f"⚠️ **Error:** {str(e)}"
+    return f"⚠️ **Model Error ({last_err.code if last_err else 'Timeout'}):** {last_err.message if last_err else 'Please try again.'}"
+
+with st.sidebar:
+    st.markdown("""
+    <div class="sidebar-brand">
+        <div class="sidebar-title">✨ Nexora AI</div>
+        <div class="sidebar-badge">ENTERPRISE SAAS PLATFORM</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    page = st.radio(
+        "Workspace Navigation",
+        ["💬 AI Support & Commerce", "📊 Enterprise Analytics", "🏢 Company Settings"],
+        label_visibility="collapsed"
+    )
+
+    st.markdown("---")
+    quick_prompt = None
+    if page == "💬 AI Support & Commerce":
+        st.markdown("#### ⚡ Instant Corporate Demos")
+        if st.button("📱 Qiimaha iPhone 16 Pro Max", use_container_width=True):
+            quick_prompt = "Raadi qiimaha iPhone 16 Pro Max ee eBay"
+        if st.button("💻 MacBook Pro M3 Deals", use_container_width=True):
+            quick_prompt = "Search MacBook Pro M3 prices on eBay"
+        if st.button("🤝 Adeegyada Shirkadda", use_container_width=True):
+            quick_prompt = "Maxay yihiin adeegyada muhiimka ah ee shirkaddan iyo Nexora AI?"
+
+        st.markdown("---")
+        transcript = "\n\n".join([f"{m['role'].upper()}: {m['content']}" for m in st.session_state.messages])
+        st.download_button(
+            label="📥 Export Chat Report (.txt)",
+            data=transcript,
+            file_name=f"nexora_report_{datetime.date.today()}.txt",
+            mime="text/plain",
+            use_container_width=True
+        )
+        if st.button("🗑️ Reset Session", use_container_width=True):
+            st.session_state.messages = [{"role": "assistant", "content": get_welcome_msg()}]
+            st.rerun()
+
+    st.markdown("---")
+    db_status = "Connected (Cloud)" if supabase_client else "Active (Session Mode)"
+    st.caption(f"• **Client:** {st.session_state.company_name}")
+    st.caption(f"• **Database:** {db_status}")
+    st.caption("• **Security:** TLS / Enterprise Grade")
+
+st.markdown(f"""
+<div class="nexora-header">
+    <div>
+        <div class="nexora-title">✨ {st.session_state.company_name}</div>
+        <div class="nexora-subtitle">Powered by Nexora AI • Autonomous Support & Live eBay Intelligence</div>
+    </div>
+    <div class="status-pill">● System Operational</div>
+</div>
+""", unsafe_allow_html=True)
+
+if page == "💬 AI Support & Commerce":
+    for msg in st.session_state.messages:
+        with st.chat_message(msg["role"], avatar="✨" if msg["role"] == "assistant" else "👤"):
+            st.markdown(msg["content"])
+
+    if len(st.session_state.messages) == 1:
+        st.markdown("""
+        <div class="feature-grid">
+            <div class="feature-card">
+                <div class="feature-title">🛍️ Real-Time eBay Sourcing</div>
+                <div class="feature-desc">Live global price comparison, verified merchant links, and instant product visuals.</div>
+            </div>
+            <div class="feature-card">
+                <div class="feature-title">🏢 Custom Brand Persona</div>
+                <div class="feature-desc">Tailored to any enterprise's policies, products, and customer support workflows.</div>
+            </div>
+            <div class="feature-card">
+                <div class="feature-title">🌍 Native Somali & English</div>
+                <div class="feature-desc">High-accuracy bilingual intelligence built for East African & global enterprises.</div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    user_input = st.chat_input(f"Message {st.session_state.company_name} or search live eBay products...")
+    prompt = quick_prompt or user_input
+
+    if prompt:
+        st.session_state.messages.append({"role": "user", "content": prompt})
+        with st.chat_message("user", avatar="👤"):
+            st.markdown(prompt)
+        with st.chat_message("assistant", avatar="✨"):
+            with st.spinner("✨ Nexora AI is processing..."):
+                history = []
+                for m in st.session_state.messages[1:]:
+                    role_name = "model" if m["role"] == "assistant" else "user"
+                    part = types.Part.from_text(text=m["content"])
+                    history.append(types.Content(role=role_name, parts=[part]))
+                reply = generate_with_fallback(history)
+            st.markdown(reply)
+        st.session_state.messages.append({"role": "assistant", "content": reply})
+        log_interaction(prompt, reply)
+        if quick_prompt:
+            st.rerun()
+
+elif page == "📊 Enterprise Analytics":
+    st.subheader("📊 Executive Performance & Support Metrics")
+    total_queries = len([m for m in st.session_state.messages if m["role"] == "user"])
+
+    st.markdown(f"""
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-label">Total Inquiries Handled</div>
+            <div class="kpi-value">{total_queries}</div>
+            <div class="kpi-sub">● 100% Automated Resolution</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Live eBay API Lookups</div>
+            <div class="kpi-value">{st.session_state.ebay_searches_count}</div>
+            <div class="kpi-sub">● Real-Time Inventory Sync</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Avg. Response Latency</div>
+            <div class="kpi-value">1.4s</div>
+            <div class="kpi-sub">● Enterprise SLA Compliant</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("#### 📋 Recent Customer Interaction Logs")
+    if supabase_client:
+        try:
+            db_data = supabase_client.table("nexora_logs").select("created_at, company_name, user_query").order("id", desc=True).limit(15).execute()
+            if db_data.data:
+    

@@ -357,3 +357,297 @@ def make_product_context(products):
 
     return "\n\n".join(lines)
     
+
+# ==========================================
+# 11. GEMINI AI RESPONSE
+# ==========================================
+
+def ask_gemini(question, product_context=""):
+
+    if not gemini_client:
+        return (
+            "Nexora AI is not connected to Gemini yet. "
+            "Please check the GEMINI_API_KEY."
+        )
+
+    instruction = f"""
+You are Nexora AI, a professional enterprise
+customer support assistant.
+
+Company: {st.session_state.company_name}
+
+Company information:
+{st.session_state.company_context}
+
+Rules:
+- Reply in the language used by the customer.
+- Support Somali and English.
+- Keep answers short and clear, usually 1-3 sentences.
+- Be polite, professional and helpful.
+- Never invent prices or product availability.
+- Use the product information below when relevant.
+- If product information is unavailable, say so honestly.
+
+eBay product information:
+{product_context}
+"""
+
+    history = []
+
+    for message in st.session_state.messages[-12:]:
+
+        role = (
+            "user"
+            if message["role"] == "user"
+            else "model"
+        )
+
+        history.append(
+            types.Content(
+                role=role,
+                parts=[
+                    types.Part.from_text(
+                        text=message["content"]
+                    )
+                ]
+            )
+        )
+
+    try:
+
+        response = gemini_client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=history,
+            config=types.GenerateContentConfig(
+                system_instruction=instruction,
+                temperature=0.4,
+                max_output_tokens=500
+            )
+        )
+
+        return response.text or (
+            "Sorry, I could not generate a response."
+        )
+
+    except Exception as error:
+
+        return (
+            "Nexora AI is temporarily unable to respond. "
+            "Please try again shortly."
+        )
+
+
+# ==========================================
+# 12. PAGE DESIGN
+# ==========================================
+
+st.markdown("""
+<style>
+
+.stApp {
+    background-color: #07111f;
+    color: #ffffff;
+}
+
+h1, h2, h3, p, label {
+    color: #ffffff;
+}
+
+[data-testid="stSidebar"] {
+    background-color: #101d30;
+}
+
+.stButton button {
+    border-radius: 10px;
+    border: 1px solid #284768;
+    background-color: #142943;
+    color: white;
+    width: 100%;
+}
+
+.stButton button:hover {
+    border-color: #36b8ff;
+    color: #36b8ff;
+}
+
+[data-testid="stChatMessage"] {
+    background-color: #10233a;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+[data-testid="stChatInput"] {
+    border: 1px solid #284768;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# ==========================================
+# 13. APP HEADER
+# ==========================================
+
+st.title("✨ Nexora AI")
+
+st.caption(
+    "ENTERPRISE SUPPORT & COMMERCE PLATFORM"
+)
+
+st.markdown(
+    f"**🏢 Client:** {st.session_state.company_name}"
+)
+
+st.markdown("---")
+
+
+# ==========================================
+# 14. CONNECTION STATUS
+# ==========================================
+
+col1, col2, col3 = st.columns(3)
+
+with col1:
+    if gemini_client:
+        st.success("Gemini: Connected")
+    else:
+        st.warning("Gemini: Not connected")
+
+with col2:
+    if supabase_client:
+        st.success("Supabase: Connected")
+    else:
+        st.info("Supabase: Not configured")
+
+with col3:
+    if EBAY_CLIENT_ID and EBAY_CLIENT_SECRET:
+        st.info(f"eBay: {EBAY_ENV}")
+    else:
+        st.warning("eBay: Not configured")
+
+
+# ==========================================
+# 15. MAIN TABS
+# ==========================================
+
+tab_chat, tab_analytics, tab_settings = st.tabs([
+    "💬 AI Support",
+    "📊 Analytics",
+    "🏢 Company Settings"
+])
+
+
+# ==========================================
+# 16. AI SUPPORT CHAT
+# ==========================================
+
+with tab_chat:
+
+    st.subheader("💬 Talk to Nexora AI")
+
+    st.caption(
+        "Ask questions in Somali or English."
+    )
+
+    for message in st.session_state.messages:
+
+        with st.chat_message(
+            message["role"]
+        ):
+
+            st.markdown(
+                message["content"]
+            )
+
+            for product in message.get(
+                "products", []
+            ):
+
+                price = product.get("price", {})
+
+                title = product.get(
+                    "title", "Product"
+                )
+
+                image_url = product.get(
+                    "image", {}
+                ).get("imageUrl")
+
+                link = product.get(
+                    "itemWebUrl", ""
+                )
+
+                if image_url:
+                    st.image(
+                        image_url,
+                        width=180
+                    )
+
+                st.markdown(f"**{title}**")
+
+                if price:
+                    st.write(
+                        f"Price: {price.get('value', '')} "
+                        f"{price.get('currency', '')}"
+                    )
+
+                if link:
+                    st.link_button(
+                        "View on eBay",
+                        link
+                    )
+
+    user_input = st.chat_input(
+        "Ask Nexora AI anything..."
+    )
+
+    prompt = (
+        st.session_state.quick_prompt
+        or user_input
+    )
+
+    if prompt:
+
+        st.session_state.quick_prompt = ""
+
+        st.session_state.messages.append({
+            "role": "user",
+            "content": prompt
+        })
+
+        products = []
+
+        with st.spinner("Nexora AI is thinking..."):
+
+            if looks_like_product_search(prompt):
+
+                search_query = clean_search_query(
+                    prompt
+                )
+
+                products = search_ebay_listings(
+                    search_query
+                )
+
+            product_context = make_product_context(
+                products
+            )
+
+            answer = ask_gemini(
+                prompt,
+                product_context
+            )
+
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": answer,
+            "products": products
+        })
+
+        save_interaction(
+            prompt,
+            answer
+        )
+
+        st.rerun()
+        

@@ -1,4 +1,5 @@
 import base64
+import datetime
 import os
 import time
 import requests
@@ -7,70 +8,216 @@ from google import genai
 from google.genai import types
 from google.genai.errors import APIError
 
-st.set_page_config(page_title="Nexora AI | Enterprise Support", page_icon="✨", layout="wide")
+try:
+    from supabase import create_client
+except ImportError:
+    create_client = None
 
+st.set_page_config(
+    page_title="Nexora AI | Enterprise Intelligence Platform",
+    page_icon="✨",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# Enterprise Glassmorphism & Corporate UI Styling
 st.markdown("""
 <style>
+@import url('https://googleapis.com');
+
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
+}
+
 #MainMenu, footer {visibility: hidden;}
 header {background: transparent !important;}
-.block-container {padding-top: 1.5rem !important; max-width: 880px !important;}
-.nexora-header {
-    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
-    border: 1px solid rgba(99, 102, 241, 0.35);
-    border-radius: 18px;
-    padding: 1.4rem 1.75rem;
+
+.stApp {
+    background: radial-gradient(circle at top right, #1e1b4b 0%, #090d16 48%, #04060b 100%);
+    color: #f8fafc;
+}
+
+.block-container {
+    padding-top: 1.4rem !important;
+    max-width: 960px !important;
+}
+
+/* Sidebar */
+[data-testid="stSidebar"] {
+    background: rgba(15, 23, 42, 0.9) !important;
+    backdrop-filter: blur(18px);
+    border-right: 1px solid rgba(99, 102, 241, 0.22);
+}
+
+.sidebar-brand {
+    padding: 0.8rem 0.4rem 1.1rem 0.4rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.15);
     margin-bottom: 1rem;
+}
+
+.sidebar-title {
+    font-size: 1.4rem;
+    font-weight: 700;
+    background: linear-gradient(90deg, #818cf8, #c084fc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.sidebar-badge {
+    display: inline-block;
+    margin-top: 0.3rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #a5b4fc;
+    background: rgba(99, 102, 241, 0.16);
+    border: 1px solid rgba(99, 102, 241, 0.35);
+    padding: 0.18rem 0.55rem;
+    border-radius: 6px;
+    letter-spacing: 0.04em;
+}
+
+/* Hero Banner */
+.nexora-header {
+    background: linear-gradient(135deg, rgba(30, 27, 75, 0.88) 0%, rgba(15, 23, 42, 0.92) 100%);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(129, 140, 248, 0.32);
+    box-shadow: 0 12px 32px -10px rgba(79, 70, 229, 0.38);
+    border-radius: 20px;
+    padding: 1.5rem 1.9rem;
+    margin-bottom: 1.4rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
 }
-.nexora-title {font-size: 1.6rem; font-weight: 700; color: #ffffff; margin: 0;}
-.nexora-subtitle {color: #cbd5e1; font-size: 0.88rem; margin-top: 0.3rem;}
-.status-badge {
-    background: rgba(16, 185, 129, 0.15);
+
+.nexora-title {
+    font-size: 1.7rem;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: -0.02em;
+    margin: 0;
+}
+
+.nexora-subtitle {
+    color: #cbd5e1;
+    font-size: 0.9rem;
+    margin-top: 0.3rem;
+}
+
+.status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(16, 185, 129, 0.12);
     color: #34d399;
-    border: 1px solid rgba(16, 185, 129, 0.45);
-    padding: 0.35rem 0.8rem;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    padding: 0.4rem 0.95rem;
     border-radius: 999px;
     font-size: 0.78rem;
     font-weight: 600;
 }
+
+.pulse-dot {
+    width: 8px;
+    height: 8px;
+    background-color: #10b981;
+    border-radius: 50%;
+    box-shadow: 0 0 8px #10b981;
+}
+
+/* KPI Metric Cards */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.kpi-card {
+    background: rgba(30, 41, 59, 0.52);
+    border: 1px solid rgba(129, 140, 248, 0.25);
+    border-radius: 16px;
+    padding: 1.2rem 1.4rem;
+}
+
+.kpi-label {
+    color: #94a3b8;
+    font-size: 0.8rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.kpi-value {
+    color: #ffffff;
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin-top: 0.3rem;
+}
+
+.kpi-sub {
+    color: #34d399;
+    font-size: 0.76rem;
+    margin-top: 0.25rem;
+}
+
+/* Feature Cards */
 .feature-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 0.85rem;
-    margin: 1rem 0 1.25rem 0;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+    margin: 1.1rem 0 1.5rem 0;
 }
+
 .feature-card {
-    background: rgba(30, 41, 59, 0.55);
-    border: 1px solid rgba(99, 102, 241, 0.25);
-    border-radius: 14px;
-    padding: 1rem 1.15rem;
+    background: rgba(30, 41, 59, 0.45);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-radius: 16px;
+    padding: 1.2rem;
+    transition: transform 0.2s ease, border-color 0.2s ease;
 }
-.feature-title {color: #e2e8f0; font-weight: 600; font-size: 0.92rem; margin-bottom: 0.25rem;}
-.feature-desc {color: #94a3b8; font-size: 0.8rem; line-height: 1.4;}
+
+.feature-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(129, 140, 248, 0.5);
+}
+
+.feature-icon {font-size: 1.35rem; margin-bottom: 0.5rem;}
+.feature-title {color: #f1f5f9; font-weight: 600; font-size: 0.96rem; margin-bottom: 0.3rem;}
+.feature-desc {color: #94a3b8; font-size: 0.82rem; line-height: 1.45;}
+
+/* Chat Styling */
 [data-testid="stChatMessage"] {
-    background-color: rgba(30, 41, 59, 0.65);
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 14px;
-    padding: 1rem 1.2rem;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 16px;
+    padding: 1.1rem 1.35rem;
+    margin-bottom: 0.8rem;
 }
+
 [data-testid="stChatMessage"] img {
-    max-width: 180px !important;
-    border-radius: 10px;
-    margin-top: 6px;
+    max-width: 190px !important;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    margin-top: 8px;
 }
+
 div.stButton > button {
-    background: rgba(239, 68, 68, 0.15);
-    color: #fca5a5;
-    border: 1px solid rgba(239, 68, 68, 0.4);
+    background: rgba(99, 102, 241, 0.15);
+    color: #c7d2fe;
+    border: 1px solid rgba(99, 102, 241, 0.35);
     border-radius: 10px;
-    font-size: 0.82rem;
-    padding: 0.35rem 0.85rem;
+    font-size: 0.83rem;
+    font-weight: 500;
+    padding: 0.45rem 0.9rem;
+    transition: all 0.2s ease;
 }
+
 div.stButton > button:hover {
-    background: rgba(239, 68, 68, 0.3);
-    border-color: #f87171;
+    background: rgba(99, 102, 241, 0.32);
+    border-color: #818cf8;
     color: #ffffff;
 }
 </style>
@@ -93,8 +240,11 @@ EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
 EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").lower()
 
+SUPABASE_URL = get_secret("SUPABASE_URL", "")
+SUPABASE_KEY = get_secret("SUPABASE_KEY", "")
+
 if not GEMINI_API_KEY:
-    st.error("⚠️ Please add GEMINI_API_KEY in Secrets / Environment Variables.")
+    st.error("⚠️ Please add GEMINI_API_KEY in Render Environment Variables or Streamlit Secrets.")
     st.stop()
 
 if "gemini" not in st.session_state:
@@ -103,10 +253,51 @@ if "gemini" not in st.session_state:
         http_options=types.HttpOptions(timeout=45000),
     )
 
-WELCOME_MSG = "Welcome to **Nexora AI**! ✨ How can I assist you today? Ask me anything or search live **eBay** products below."
+# Optional Supabase Connection
+supabase_client = None
+if create_client and SUPABASE_URL and SUPABASE_KEY:
+    try:
+        supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY)
+    except Exception:
+        supabase_client = None
+
+# Session State Initialization
+if "company_name" not in st.session_state:
+    st.session_state.company_name = "Nexora Enterprise"
+if "company_context" not in st.session_state:
+    st.session_state.company_context = "We provide 24/7 enterprise AI support, global product sourcing, and instant customer resolution."
+if "ebay_searches_count" not in st.session_state:
+    st.session_state.ebay_searches_count = 0
+if "local_logs" not in st.session_state:
+    st.session_state.local_logs = []
+
+def get_welcome_msg():
+    return (
+        f"Welcome to **{st.session_state.company_name}** powered by **Nexora AI** ✨\n\n"
+        "How can I assist your business today? Ask any customer support question in **Somali or English**, "
+        "or request live **eBay marketplace pricing & inventory**."
+    )
 
 if "messages" not in st.session_state:
-    st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
+    st.session_state.messages = [{"role": "assistant", "content": get_welcome_msg()}]
+
+def log_interaction(query_text, response_text):
+    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    st.session_state.local_logs.insert(0, {
+        "Time": timestamp,
+        "Company": st.session_state.company_name,
+        "Customer Query": query_text[:90] + ("..." if len(query_text) > 90 else ""),
+        "Status": "Resolved"
+    })
+    if supabase_client:
+        try:
+            supabase_client.table("nexora_logs").insert({
+                "company_name": st.session_state.company_name,
+                "user_query": query_text,
+                "ai_response": response_text
+            }).execute()
+        except Exception:
+            pass
 
 def _ebay_hosts():
     domain = ".".join(["api", "ebay", "com"])
@@ -141,6 +332,7 @@ def get_ebay_access_token():
 
 def search_ebay_listings(query: str, limit: int = 3) -> str:
     """Search live eBay product listings by keyword."""
+    st.session_state.ebay_searches_count += 1
     try:
         token = get_ebay_access_token()
         api_host, _ = _ebay_hosts()
@@ -153,97 +345,3 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
         if not resp.ok:
             return f"EBAY_API_ERROR ({resp.status_code}): {resp.text}"
         items = resp.json().get("itemSummaries", [])
-        if not items:
-            return f"No eBay listings found for '{query}'."
-        results = []
-        for item in items:
-            p = item.get("price", {})
-            title = item.get("title", "Item")
-            img = item.get("image", {}).get("imageUrl", "")
-            img_md = f"\n  ![{title}]({img})" if img else ""
-            results.append(f"- **{title}** — **{p.get('value')} {p.get('currency')}** | [View on eBay]({item.get('itemWebUrl')}){img_md}")
-        return "\n\n".join(results)
-    except Exception as e:
-        return f"EBAY_API_ERROR: {str(e)}"
-
-def generate_with_fallback(history):
-    last_err = None
-    for model_name in GEMINI_MODELS:
-        try:
-            res = st.session_state.gemini.models.generate_content(
-                model=model_name,
-                contents=history,
-                config=types.GenerateContentConfig(
-                    system_instruction=(
-                        "You are Nexora AI, a helpful, intelligent, and polite enterprise assistant. "
-                        "Always answer every question clearly, accurately, and naturally in the user's language (Somali or English). "
-                        "ALWAYS call the `search_ebay_listings` tool whenever a user asks about any product, model, or price—never assume a product does not exist. "
-                        "When displaying eBay results, show the exact product titles, prices, images, and links returned by the tool. Never invent fake links or image URLs."
-                    ),
-                    tools=[search_ebay_listings],
-                ),
-            )
-            return res.text or "No response generated."
-        except APIError as err:
-            last_err = err
-            if err.code in (404, 429, 500, 503, 504):
-                continue
-            return f"⚠️ **API Error ({err.code}):** {err.message}"
-        except Exception as e:
-            return f"⚠️ **Error:** {str(e)}"
-    return f"⚠️ **Model Error ({last_err.code if last_err else 'Timeout'}):** {last_err.message if last_err else 'Please try again.'}"
-
-st.markdown("""
-<div class="nexora-header">
-    <div>
-        <div class="nexora-title">✨ Nexora AI | Enterprise Support</div>
-        <div class="nexora-subtitle">Intelligent Assistant & Live eBay Marketplace Search</div>
-    </div>
-    <div class="status-badge">● System Online</div>
-</div>
-""", unsafe_allow_html=True)
-
-if len(st.session_state.messages) > 1:
-    _, clear_col = st.columns([5, 1.5])
-    with clear_col:
-        if st.button("🗑️ Clear Chat", use_container_width=True):
-            st.session_state.messages = [{"role": "assistant", "content": WELCOME_MSG}]
-            st.rerun()
-
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"], avatar="✨" if msg["role"] == "assistant" else "👤"):
-        st.markdown(msg["content"])
-
-if len(st.session_state.messages) == 1:
-    st.markdown("""
-    <div class="feature-grid">
-        <div class="feature-card">
-            <div class="feature-title">🛍️ Live eBay Search</div>
-            <div class="feature-desc">Compare real-time product prices, images, and direct links from eBay.</div>
-        </div>
-        <div class="feature-card">
-            <div class="feature-title">⚡ Instant Support</div>
-            <div class="feature-desc">24/7 enterprise-grade AI assistance for customer and business queries.</div>
-        </div>
-        <div class="feature-card">
-            <div class="feature-title">🌍 Multilingual AI</div>
-            <div class="feature-desc">Communicate naturally in Somali, English, or any preferred language.</div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-if prompt := st.chat_input("Ask Nexora AI or search eBay products..."):
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user", avatar="👤"):
-        st.markdown(prompt)
-    with st.chat_message("assistant", avatar="✨"):
-        with st.spinner("✨ Nexora AI is thinking..."):
-            history = []
-            for m in st.session_state.messages:
-                if m["content"] != WELCOME_MSG:
-                    role_name = "model" if m["role"] == "assistant" else "user"
-                    part = types.Part.from_text(text=m["content"])
-                    history.append(types.Content(role=role_name, parts=[part]))
-            reply = generate_with_fallback(history)
-        st.markdown(reply)
-    st.session_state.messages.append({"role": "assistant", "content": reply})

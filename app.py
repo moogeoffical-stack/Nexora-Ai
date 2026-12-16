@@ -181,7 +181,8 @@ def clean_product_query(text: str) -> str:
         r"imisa|ayay|siisana|siisaa|la siiyaa|qiimaha|qiime|ii raadi|raadi|ii sheeg|"
                 r"sawirrada|sawir|link-yada|link|waxaan rabaa|ama|iyo|sxb|mahadsanid|ka|ku|ee)\b",
         text,
-    )
+    )         text,
+    
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" ?!.,")
     return cleaned if len(cleaned) >= 2 else text.strip()
 

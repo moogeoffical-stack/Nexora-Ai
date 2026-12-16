@@ -20,7 +20,6 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Enterprise Glassmorphism & Corporate UI Styling
 st.markdown("""
 <style>
 @import url('https://googleapis.com');
@@ -42,7 +41,6 @@ header {background: transparent !important;}
     max-width: 960px !important;
 }
 
-/* Sidebar */
 [data-testid="stSidebar"] {
     background: rgba(15, 23, 42, 0.9) !important;
     backdrop-filter: blur(18px);
@@ -76,7 +74,6 @@ header {background: transparent !important;}
     letter-spacing: 0.04em;
 }
 
-/* Hero Banner */
 .nexora-header {
     background: linear-gradient(135deg, rgba(30, 27, 75, 0.88) 0%, rgba(15, 23, 42, 0.92) 100%);
     backdrop-filter: blur(14px);
@@ -125,7 +122,6 @@ header {background: transparent !important;}
     box-shadow: 0 0 8px #10b981;
 }
 
-/* KPI Metric Cards */
 .kpi-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -161,7 +157,6 @@ header {background: transparent !important;}
     margin-top: 0.25rem;
 }
 
-/* Feature Cards */
 .feature-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -187,7 +182,6 @@ header {background: transparent !important;}
 .feature-title {color: #f1f5f9; font-weight: 600; font-size: 0.96rem; margin-bottom: 0.3rem;}
 .feature-desc {color: #94a3b8; font-size: 0.82rem; line-height: 1.45;}
 
-/* Chat Styling */
 [data-testid="stChatMessage"] {
     background: rgba(15, 23, 42, 0.72);
     backdrop-filter: blur(8px);
@@ -253,7 +247,6 @@ if "gemini" not in st.session_state:
         http_options=types.HttpOptions(timeout=45000),
     )
 
-# Optional Supabase Connection
 supabase_client = None
 if create_client and SUPABASE_URL and SUPABASE_KEY:
     try:
@@ -261,7 +254,6 @@ if create_client and SUPABASE_URL and SUPABASE_KEY:
     except Exception:
         supabase_client = None
 
-# Session State Initialization
 if "company_name" not in st.session_state:
     st.session_state.company_name = "Nexora Enterprise"
 if "company_context" not in st.session_state:
@@ -345,3 +337,8 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
         if not resp.ok:
             return f"EBAY_API_ERROR ({resp.status_code}): {resp.text}"
         items = resp.json().get("itemSummaries", [])
+        if not items:
+            return f"No eBay listings found for '{query}'."
+        results = []
+        for item in items:
+    

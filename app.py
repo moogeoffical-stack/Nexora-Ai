@@ -239,7 +239,6 @@ with tab_chat:
         st.rerun()
 
 with tab_analytics:
-with tab_analytics:
     q_cnt = sum(1 for m in st.session_state.messages if m["role"] == "user")
     a_cnt = sum(1 for m in st.session_state.messages if m["role"] == "assistant")
     c1, c2, c3 = st.columns(3)

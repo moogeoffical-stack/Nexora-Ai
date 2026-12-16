@@ -195,22 +195,11 @@ with tab_chat:
         with c3:
             with st.container(border=True):
                 st.markdown("**🌍 100+ Global Languages**\n\nUltra-fast multilingual AI built for worldwide enterprises.")
-    for msg in st.session_state.messages:
-        with st.chat_message(msg["role"], avatar="✨" if msg["role"] == "assistant" else "👤"):
-            st.markdown(msg["content"])
-    user_input = st.chat_input(f"Message {st.session_state.company_name} or search live eBay products...")
-    prompt = quick_prompt or user_input
-    if prompt:
-        st.session_state.messages.append({"role": "user", "content": prompt})
-        with st.chat_message("user", avatar="👤"):
-            st.markdown(prompt)
-        with st.chat_message("assistant", avatar="✨"):
-            history = [types.Content(role="model" if m["role"] == "assistant" else "user", parts=[types.Part.from_text(text=m["content"])]) for m in st.session_state.messages[1:]]
-            reply = st.write_stream(stream_with_fallback(history))
-        st.session_state.messages.append({"role": "assistant", "content": reply})
-        log_interaction(prompt, reply)
-        if quick_prompt:
-            st.rerun()
+    chat_box = st.container()
+    with chat_box:
+        for msg in st.session_state.messages:
+            with st.chat_message(msg["role"], avatar="✨" if msg["role"] == "assistant" else "👤"):
+                st.markdown(msg["content"])
 
 with tab_analytics:
     m1, m2, m3 = st.columns(3)
@@ -242,4 +231,20 @@ with tab_settings:
             st.success(f"✅ Branding updated for **{st.session_state.company_name}**!")
             time.sleep(0.5)
             st.rerun()
+
+user_input = st.chat_input(f"Message {st.session_state.company_name} or search live eBay products...")
+prompt = quick_prompt or user_input
+if prompt:
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with chat_box:
+        with st.chat_message("user", avatar="👤"):
+            st.markdown(prompt)
+        with st.chat_message("assistant", avatar="✨"):
+            history = [types.Content(role="model" if m["role"] == "assistant" else "user", parts=[types.Part.from_text(text=m["content"])]) for m in st.session_state.messages[1:]]
+            reply = st.write_stream(stream_with_fallback(history))
+    st.session_state.messages.append({"role": "assistant", "content": reply})
+    log_interaction(prompt, reply)
+    if quick_prompt:
+        st.rerun()
+        
                 

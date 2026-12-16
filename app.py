@@ -1,4 +1,9 @@
-import base64, datetime, os, time, requests, streamlit as st
+import base64
+import datetime
+import os
+import time
+import requests
+import streamlit as st
 from google import genai
 from google.genai import types
 from google.genai.errors import APIError
@@ -8,15 +13,15 @@ try:
 except ImportError:
     create_client = None
 
-st.set_page_config(page_title="Nexora AI | Enterprise Platform", page_icon="✨", layout="wide")
+st.set_page_config(page_title="Nexora AI | Enterprise Intelligence", page_icon="✨", layout="wide")
 
 st.markdown("""<style>
 #MainMenu, footer {visibility: hidden;}
 header {background: transparent !important;}
 .stApp {background: radial-gradient(circle at top right, #1e1b4b 0%, #090d16 55%, #04060b 100%); color: #f8fafc;}
 .block-container {padding-top: 1.5rem !important; max-width: 920px !important;}
-[data-testid="stSidebar"] {background: rgba(15, 23, 42, 0.95) !important; border-right: 1px solid rgba(99, 102, 241, 0.25);}
-[data-testid="stChatMessage"] {background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 16px; padding: 1rem 1.25rem;}
+[data-testid="stSidebar"] {background: rgba(15, 23, 42, 0.96) !important; border-right: 1px solid rgba(99, 102, 241, 0.28);}
+[data-testid="stChatMessage"] {background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(129, 140, 248, 0.25); border-radius: 16px; padding: 1rem 1.25rem;}
 [data-testid="stChatMessage"] img {max-width: 185px !important; border-radius: 10px; margin-top: 8px;}
 </style>""", unsafe_allow_html=True)
 
@@ -31,7 +36,7 @@ def get_secret(name, default=None):
     return str(val).replace("\n", "").replace("\r", "").strip() if val else default
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
+GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash"]
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
 EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").lower()
@@ -53,7 +58,10 @@ st.session_state.setdefault("ebay_searches_count", 0)
 st.session_state.setdefault("local_logs", [])
 
 def get_welcome_msg():
-    return f"Welcome to **{st.session_state.company_name}** powered by **Nexora AI** ✨\n\nAsk any business question in **Somali or English**, or search **live eBay marketplace prices & inventory**."
+    return (
+        f"Welcome to **{st.session_state.company_name}** powered by **Nexora AI** ✨\n\n"
+        "Ask any business question in **100+ global languages**, or search **live eBay marketplace prices & inventory**."
+    )
 
 st.session_state.setdefault("messages", [{"role": "assistant", "content": get_welcome_msg()}])
 
@@ -102,32 +110,46 @@ def search_ebay_listings(query: str, limit: int = 3) -> str:
             p = item.get("price", {})
             title, img, link = item.get("title", "Item"), item.get("image", {}).get("imageUrl", ""), item.get("itemWebUrl", "")
             line = f"- **{title}** — **{p.get('value')} {p.get('currency')}**"
-            if link: line += f" | [View on eBay]({link})"
-            if img: line += f"\n  ![]({img})"
+            if link:
+                line += f" | [View on eBay]({link})"
+            if img:
+                line += f"\n  ![]({img})"
             results.append(line)
         return "\n\n".join(results)
     except Exception as e:
         return f"EBAY_API_ERROR: {str(e)}"
-
-def generate_with_fallback(history):
+def stream_with_fallback(history):
     last_err = None
     sys_prompt = (
         f"You are Nexora AI, representing '{st.session_state.company_name}'. Profile: {st.session_state.company_context} "
-        "Respond immediately, concisely, and naturally in the user's language (Somali or English). "
+        "Respond immediately, warmly, and naturally in the exact language the user writes in (English, Somali, Arabic, etc.). "
         "ALWAYS call `search_ebay_listings` whenever asked about any product, model, or price. "
         "Show exact titles, prices, images, and links returned by the tool without inventing URLs."
     )
     for model_name in GEMINI_MODELS:
         try:
-            res = st.session_state.gemini.models.generate_content(model=model_name, contents=history, config=types.GenerateContentConfig(system_instruction=sys_prompt, tools=[search_ebay_listings]))
-            return res.text or "No response generated."
+            stream = st.session_state.gemini.models.generate_content_stream(
+                model=model_name,
+                contents=history,
+                config=types.GenerateContentConfig(system_instruction=sys_prompt, tools=[search_ebay_listings]),
+            )
+            yielded = False
+            for chunk in stream:
+                if chunk.text:
+                    yielded = True
+                    yield chunk.text
+            if yielded:
+                return
         except APIError as err:
             last_err = err
-            if err.code in (404, 429, 500, 503, 504): continue
-            return f"⚠️ **API Error ({err.code}):** {err.message}"
+            if err.code in (404, 429, 500, 503, 504):
+                continue
+            yield f"⚠️ **API Error ({err.code}):** {err.message}"
+            return
         except Exception as e:
-            return f"⚠️ **Error:** {str(e)}"
-    return f"⚠️ **Model Error ({last_err.code if last_err else 'Timeout'}):** {last_err.message if last_err else 'Please try again.'}"
+            last_err = e
+            continue
+    yield f"⚠️ **Error:** {str(last_err) if last_err else 'Please check GEMINI_API_KEY and try again.'}"
 
 with st.sidebar:
     st.title("✨ Nexora AI")
@@ -135,9 +157,12 @@ with st.sidebar:
     st.divider()
     quick_prompt = None
     st.subheader("⚡ Quick Demos")
-    if st.button("📱 Qiimaha iPhone 16 Pro Max", use_container_width=True): quick_prompt = "Raadi qiimaha iPhone 16 Pro Max ee eBay"
-    if st.button("💻 MacBook Pro M3 Deals", use_container_width=True): quick_prompt = "Search MacBook Pro M3 prices on eBay"
-    if st.button("🤝 Adeegyada Shirkadda", use_container_width=True): quick_prompt = "Maxay yihiin adeegyada muhiimka ah ee shirkaddan iyo Nexora AI?"
+    if st.button("📱 iPhone 16 Pro Max Pricing", use_container_width=True):
+        quick_prompt = "Search iPhone 16 Pro Max prices on eBay"
+    if st.button("💻 MacBook Pro M3 Deals", use_container_width=True):
+        quick_prompt = "Search MacBook Pro M3 prices on eBay"
+    if st.button("🤝 Enterprise Capabilities", use_container_width=True):
+        quick_prompt = "How can Nexora AI transform our company's customer support?"
     st.divider()
     transcript = "\n\n".join([f"{m['role'].upper()}: {m['content']}" for m in st.session_state.messages])
     st.download_button("📥 Export Chat Report", data=transcript, file_name=f"nexora_{datetime.date.today()}.txt", use_container_width=True)
@@ -162,11 +187,14 @@ with tab_chat:
     if len(st.session_state.messages) == 1:
         c1, c2, c3 = st.columns(3)
         with c1:
-            with st.container(border=True): st.markdown("**🛍️ Live eBay Sourcing**\n\nReal-time global pricing, product images, and verified links.")
+            with st.container(border=True):
+                st.markdown("**🛍️ Live eBay Sourcing**\n\nReal-time global pricing, product images, and verified links.")
         with c2:
-            with st.container(border=True): st.markdown("**🏢 White-Label Ready**\n\nCustom brand persona tailored to any company's policies.")
+            with st.container(border=True):
+                st.markdown("**🏢 White-Label Ready**\n\nCustom brand persona tailored to any company's policies.")
         with c3:
-            with st.container(border=True): st.markdown("**🌍 Somali & English**\n\nUltra-fast bilingual AI built for modern businesses.")
+            with st.container(border=True):
+                st.markdown("**🌍 100+ Global Languages**\n\nUltra-fast multilingual AI built for worldwide enterprises.")
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"], avatar="✨" if msg["role"] == "assistant" else "👤"):
             st.markdown(msg["content"])
@@ -174,7 +202,44 @@ with tab_chat:
     prompt = quick_prompt or user_input
     if prompt:
         st.session_state.messages.append({"role": "user", "content": prompt})
-        with st.chat_message("user", avatar="👤"): st.markdown(prompt)
+        with st.chat_message("user", avatar="👤"):
+            st.markdown(prompt)
         with st.chat_message("assistant", avatar="✨"):
-            with st.spinner("⚡ Nexora AI is thinking..."):
-                history = [types.Content(role="model" if m["role"] == "assistant" else "user", parts=[types.Part.from_text(text=m["content"])]) for m in st.session_state.messages[1:]]
+            history = [types.Content(role="model" if m["role"] == "assistant" else "user", parts=[types.Part.from_text(text=m["content"])]) for m in st.session_state.messages[1:]]
+            reply = st.write_stream(stream_with_fallback(history))
+        st.session_state.messages.append({"role": "assistant", "content": reply})
+        log_interaction(prompt, reply)
+        if quick_prompt:
+            st.rerun()
+
+with tab_analytics:
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Total Inquiries", len([m for m in st.session_state.messages if m["role"] == "user"]), "100% Automated")
+    m2.metric("Live eBay Lookups", st.session_state.ebay_searches_count, "Real-Time Sync")
+    m3.metric("Uptime & SLA", "24/7", "Enterprise Cloud")
+    st.divider()
+    st.markdown("#### 📋 Customer Interaction Logs")
+    if supabase_client:
+        try:
+            db_data = supabase_client.table("nexora_logs").select("created_at, company_name, user_query").order("id", desc=True).limit(15).execute()
+            st.dataframe(db_data.data, use_container_width=True) if db_data.data else st.info("No cloud logs yet. Start chatting to populate Supabase analytics.")
+        except Exception:
+            if st.session_state.local_logs:
+                st.dataframe(st.session_state.local_logs, use_container_width=True)
+    elif st.session_state.local_logs:
+        st.dataframe(st.session_state.local_logs, use_container_width=True)
+    else:
+        st.info("No interactions yet. Ask a question in the chat tab to see live analytics.")
+
+with tab_settings:
+    with st.form("company_settings_form"):
+        new_name = st.text_input("Client Company Name", value=st.session_state.company_name)
+        new_context = st.text_area("Company Knowledge Base & Policies", value=st.session_state.company_context, height=120)
+        if st.form_submit_button("💾 Save & Apply Branding"):
+            st.session_state.company_name = new_name.strip() or "Nexora Enterprise"
+            st.session_state.company_context = new_context.strip()
+            st.session_state.messages = [{"role": "assistant", "content": get_welcome_msg()}]
+            st.success(f"✅ Branding updated for **{st.session_state.company_name}**!")
+            time.sleep(0.5)
+            st.rerun()
+                

@@ -43,7 +43,7 @@ html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
     padding: 1rem;
     margin-bottom: 0.75rem;
 }
-.stButton button, .stDownloadButton button, .stFormSubmitButton button {
+.stButton button, .stFormSubmitButton button {
     border-radius: 12px;
     min-height: 2.5rem;
     font-weight: 600;
@@ -270,4 +270,4 @@ def render_products(products: list[dict]) -> None:
         return
     st.markdown("#### 🛍️ eBay Product Results")
     for p in products:
-        
+        with st.container(border=True):

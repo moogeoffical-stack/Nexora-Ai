@@ -147,7 +147,8 @@ def save_interaction(question: str, answer: str) -> None:
             log_item["Status"] = "Cloud save failed"
             st.session_state.last_supabase_error = str(exc)
 def ebay_host() -> str:
-    return "https://ebay.com" if EBAY_ENV == "sandbox" else "https://ebay.com"
+    sub = "api.sandbox." if EBAY_ENV == "sandbox" else "api."
+    return "https://" + sub + "ebay.com"
 
 def get_ebay_access_token() -> str:
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
@@ -156,12 +157,14 @@ def get_ebay_access_token() -> str:
     if cached and cached.get("expires_at", 0) > time.time():
         return cached["access_token"]
     creds = base64.b64encode(f"{EBAY_CLIENT_ID}:{EBAY_CLIENT_SECRET}".encode()).decode()
+    scope_url = "https://" + "https://ebay.com"
     res = requests.post(
         f"{ebay_host()}/identity/v1/oauth2/token",
         headers={"Content-Type": "application/x-www-form-urlencoded", "Authorization": f"Basic {creds}"},
-        data={"grant_type": "client_credentials", "scope": "https://ebay.com"},
+        data={"grant_type": "client_credentials", "scope": scope_url},
         timeout=15,
     )
+    
     if not res.ok:
         raise RuntimeError(f"eBay Auth Error ({res.status_code}): Hubi in EBAY_ENV ({EBAY_ENV}) uu la mid yahay furayaashaada.")
     data = res.json()

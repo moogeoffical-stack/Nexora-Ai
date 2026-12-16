@@ -16,9 +16,9 @@ except ImportError:
     create_client = None
 
 
-# ============================================================
-# NEXORA AI — ENTERPRISE SUPPORT & EBAY COMMERCE
-# ============================================================
+# ==========================================================
+# NEXORA AI — ENTERPRISE SUPPORT & COMMERCE
+# ==========================================================
 
 st.set_page_config(
     page_title="Nexora AI | Enterprise",
@@ -29,47 +29,91 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-#MainMenu, footer {visibility:hidden;}
-header {background:transparent !important;}
-.stApp {
-    background: radial-gradient(circle at top right, #202052 0%,
-    #090d16 55%, #04060b 100%);
-    color:#f8fafc;
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
 }
-.block-container {padding-top:1.2rem; max-width:1200px;}
+.stApp {
+    background:
+      radial-gradient(ellipse at 15% 0%, #20265b 0%, transparent 38%),
+      linear-gradient(135deg, #080d19 0%, #10172a 55%, #090d18 100%);
+    color: #f8fafc;
+}
+.block-container {
+    max-width: 1250px;
+    padding-top: 1.5rem;
+    padding-bottom: 3rem;
+}
 [data-testid="stSidebar"] {
-    background:rgba(15,23,42,.97);
-    border-right:1px solid rgba(99,102,241,.28);
+    background: linear-gradient(180deg, #101a31, #080e1b);
+    border-right: 1px solid rgba(129,140,248,.2);
 }
 [data-testid="stChatMessage"] {
-    background:rgba(15,23,42,.82);
-    border:1px solid rgba(129,140,248,.25);
-    border-radius:16px;
-    padding:1rem;
+    background: rgba(23, 34, 58, .82);
+    border: 1px solid rgba(129,140,248,.22);
+    border-radius: 17px;
+    padding: 1rem;
 }
-.stButton button, .stDownloadButton button {
-    border-radius:10px;
+.stButton button, .stDownloadButton button,
+.stFormSubmitButton button {
+    border-radius: 12px;
+    min-height: 2.7rem;
+    font-weight: 600;
+}
+.stButton button[kind="primary"],
+.stFormSubmitButton button[kind="primary"] {
+    background: linear-gradient(90deg, #6366f1, #8b5cf6);
+    border: 0;
+}
+[data-testid="stMetric"] {
+    background: rgba(30,41,70,.72);
+    border: 1px solid rgba(129,140,248,.2);
+    border-radius: 15px;
+    padding: 15px;
+}
+.nexora-hero {
+    background: linear-gradient(120deg, rgba(49,46,129,.55),
+      rgba(30,41,59,.72));
+    border: 1px solid rgba(129,140,248,.35);
+    border-radius: 22px;
+    padding: 25px;
+    margin-bottom: 18px;
+}
+.nexora-small {
+    color: #a5b4fc;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+.nexora-title {
+    font-size: 32px;
+    font-weight: 800;
+    margin: 5px 0;
+}
+.nexora-subtitle {
+    color: #cbd5e1;
+    font-size: 14px;
+}
+div[data-testid="stTabs"] button {
+    font-weight: 600;
 }
 </style>
 """, unsafe_allow_html=True)
 
 
-# -------------------- SECRETS --------------------
+# -------------------- CONFIGURATION --------------------
 
 def get_secret(name: str, default: str = "") -> str:
-    value = None
     try:
-        value = st.secrets.get(name)
+        value = st.secrets.get(name, default)
     except Exception:
-        pass
-
-    if value is None or str(value).strip() == "":
         value = os.getenv(name, default)
 
     if value is None:
         return default
 
-    return str(value).replace("\n", "").replace("\r", "").strip()
+    return str(value).strip()
 
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
@@ -97,8 +141,9 @@ defaults = {
     "company_name": "Nexora Enterprise",
     "company_context": (
         "You are a professional customer support assistant. "
-        "Use only approved company information. Never invent order "
-        "status, refunds, delivery updates or company policies."
+        "Use only the company information provided. "
+        "Never invent order status, refunds, delivery updates, "
+        "prices, or company policies."
     ),
     "messages": [],
     "local_logs": [],
@@ -116,9 +161,8 @@ if not st.session_state.messages:
     st.session_state.messages = [{
         "role": "assistant",
         "content": (
-            f"Welcome to **{st.session_state.company_name}** powered by "
-            "**Nexora AI** ✨\n\n"
-            "How can I help you today?"
+            f"Welcome to **{st.session_state.company_name}** ✨\n\n"
+            "I'm Nexora AI. How can I help you today?"
         ),
         "products": [],
     }]
@@ -141,7 +185,11 @@ except Exception as exc:
 supabase_client = None
 supabase_init_error = ""
 
-if SUPABASE_URL and SUPABASE_KEY and create_client:
+if not create_client:
+    supabase_init_error = "Install the supabase package."
+elif not SUPABASE_URL or not SUPABASE_KEY:
+    supabase_init_error = "Supabase URL or anon key is missing."
+else:
     try:
         supabase_client = create_client(
             SUPABASE_URL,
@@ -149,38 +197,36 @@ if SUPABASE_URL and SUPABASE_KEY and create_client:
         )
     except Exception as exc:
         supabase_init_error = str(exc)
-elif not create_client:
-    supabase_init_error = "Install the supabase package."
-else:
-    supabase_init_error = "Supabase URL or anon key is missing."
 
 
 def save_interaction(question: str, answer: str) -> None:
-    row = {
-        "company_name": st.session_state.company_name,
-        "user_query": question,
-        "ai_response": answer,
-    }
-
-    st.session_state.local_logs.insert(0, {
-        "Time": dt.datetime.now(
-            dt.timezone.utc
-        ).strftime("%Y-%m-%d %H:%M:%S UTC"),
+    log_item = {
+        "Time": dt.datetime.now(dt.timezone.utc).strftime(
+            "%Y-%m-%d %H:%M:%S UTC"
+        ),
         "Company": st.session_state.company_name,
         "Query": question[:120],
         "Status": "Saved locally",
-    })
+    }
+
+    st.session_state.local_logs.insert(0, log_item)
 
     if supabase_client:
         try:
+            row = {
+                "company_name": st.session_state.company_name,
+                "user_query": question,
+                "ai_response": answer,
+            }
             supabase_client.table("nexora_logs").insert(row).execute()
-            st.session_state.local_logs[0]["Status"] = "Saved to Supabase"
+            log_item["Status"] = "Saved to Supabase"
+            st.session_state.last_supabase_error = ""
         except Exception as exc:
-            st.session_state.local_logs[0]["Status"] = "Cloud save failed"
+            log_item["Status"] = "Cloud save failed"
             st.session_state.last_supabase_error = str(exc)
 
 
-# -------------------- EBAY API --------------------
+# -------------------- EBAY COMMERCE --------------------
 
 def ebay_host() -> str:
     if EBAY_ENV == "sandbox":
@@ -192,17 +238,16 @@ def get_ebay_access_token() -> str:
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
         raise RuntimeError(
             "eBay credentials are missing. Add EBAY_CLIENT_ID "
-            "and EBAY_CLIENT_SECRET."
+            "and EBAY_CLIENT_SECRET in Streamlit Secrets."
         )
 
     cached = st.session_state.get("ebay_token_cache")
-
     if cached and cached.get("expires_at", 0) > time.time():
         return cached["access_token"]
 
     credentials = base64.b64encode(
-        f"{EBAY_CLIENT_ID}:{EBAY_CLIENT_SECRET}".encode("utf-8")
-    ).decode("ascii")
+        f"{EBAY_CLIENT_ID}:{EBAY_CLIENT_SECRET}".encode()
+    ).decode()
 
     response = requests.post(
         f"{ebay_host()}/identity/v1/oauth2/token",
@@ -214,13 +259,13 @@ def get_ebay_access_token() -> str:
             "grant_type": "client_credentials",
             "scope": "https://api.ebay.com/oauth/api_scope",
         },
-        timeout=15,
+        timeout=20,
     )
 
     if not response.ok:
         raise RuntimeError(
             f"eBay authentication failed: {response.status_code} "
-            f"{response.text[:300]}"
+            f"{response.text[:250]}"
         )
 
     data = response.json()
@@ -230,7 +275,6 @@ def get_ebay_access_token() -> str:
         raise RuntimeError("eBay did not return an access token.")
 
     expires = int(data.get("expires_in", 7200))
-
     st.session_state.ebay_token_cache = {
         "access_token": token,
         "expires_at": time.time() + max(expires - 90, 60),
@@ -241,17 +285,16 @@ def get_ebay_access_token() -> str:
 
 def extract_image(item: dict) -> str:
     image = item.get("image") or {}
-
     if image.get("imageUrl"):
         return image["imageUrl"]
 
-    for image_item in item.get("thumbnailImages") or []:
-        if image_item.get("imageUrl"):
-            return image_item["imageUrl"]
-
-    for image_item in item.get("additionalImages") or []:
-        if image_item.get("imageUrl"):
-            return image_item["imageUrl"]
+    for group in (
+        item.get("thumbnailImages") or [],
+        item.get("additionalImages") or [],
+    ):
+        for image_item in group:
+            if image_item.get("imageUrl"):
+                return image_item["imageUrl"]
 
     return ""
 
@@ -260,7 +303,6 @@ def search_ebay_listings(
     query: str,
     limit: int = 5,
 ) -> list[dict[str, Any]]:
-
     if not query.strip():
         return []
 
@@ -283,25 +325,19 @@ def search_ebay_listings(
     if not response.ok:
         raise RuntimeError(
             f"eBay search failed: {response.status_code} "
-            f"{response.text[:300]}"
+            f"{response.text[:250]}"
         )
 
-    data = response.json()
-    items = data.get("itemSummaries") or []
+    items = response.json().get("itemSummaries") or []
     results = []
 
     for item in items:
         price = item.get("price") or {}
-
         results.append({
             "title": item.get("title") or "Untitled listing",
             "price": price.get("value"),
             "currency": price.get("currency") or "",
-            "condition": (
-                item.get("condition")
-                or item.get("conditionId")
-                or "Not specified"
-            ),
+            "condition": item.get("condition") or "Not specified",
             "url": item.get("itemWebUrl") or "",
             "image": extract_image(item),
             "seller": (item.get("seller") or {}).get("username", ""),
@@ -312,57 +348,60 @@ def search_ebay_listings(
 
 
 def looks_like_product_search(text: str) -> bool:
-    words = (
-        "ebay", "price", "prices", "cost", "buy", "purchase",
-        "listing", "product", "products", "search", "find",
-        "iphone", "ipad", "macbook", "laptop", "phone",
+    lower = text.lower()
+
+    keywords = (
+        "ebay", "find me", "show me", "search for",
+        "product", "products", "buy", "purchase",
+        "iphone", "ipad", "macbook", "laptop",
         "samsung", "playstation", "xbox", "camera",
-        "headphones", "show me", "qiime", "alaab",
-        "telefoon", "mobile", "computer",
+        "headphones", "telefoon", "mobile", "computer",
+        "alaab", "qiime", "raadi", "ii raadi",
+        "alaab", "qiimaha",
     )
 
-    lower = text.lower()
-    return any(word in lower for word in words)
+    return any(word in lower for word in keywords)
 
 
 def make_product_context(products: list[dict]) -> str:
     if not products:
-        return "The eBay API returned no matching listings."
+        return "No matching eBay listings were returned."
 
     lines = []
-
     for number, item in enumerate(products, 1):
         lines.append(
             f"{number}. {item['title']} | "
             f"Price: {item['price']} {item['currency']} | "
             f"Condition: {item['condition']} | "
-            f"URL: {item['url'] or 'Not returned'} | "
-            f"Image: {item['image'] or 'Not returned'}"
+            f"Listing: {item['url'] or 'Not supplied'}"
         )
 
     return "\n".join(lines)
 
 
-# -------------------- GEMINI AI --------------------
+# -------------------- GEMINI RESPONSE --------------------
 
 def ask_gemini(
     question: str,
     product_context: str = "",
 ) -> str:
-
     system_instruction = (
-        f"You are Nexora AI, representing "
-        f"{st.session_state.company_name}. "
-        f"Company policies: {st.session_state.company_context}\n\n"
-        "Respond in the same language as the customer. "
-        "Support Somali and English. Be fast, professional, "
-        "friendly and concise. Give useful answers without "
-        "unnecessary long introductions. "
-        "Never invent prices, products, order status, tracking, "
-        "refunds, delivery updates, URLs or images. "
-        "Only use verified eBay results supplied in the conversation. "
-        "If no order-management integration is connected, explain "
-        "that order tracking is not available in this demo."
+        f"You are Nexora AI, the professional customer support "
+        f"assistant for {st.session_state.company_name}.\n\n"
+        f"Company information and policies:\n"
+        f"{st.session_state.company_context}\n\n"
+        "LANGUAGE: Reply in the same language as the customer. "
+        "Support Somali and English. If the customer writes Somali, "
+        "answer in clear, natural Somali.\n"
+        "STYLE: Be fast, friendly, accurate and concise. "
+        "Answer the actual question directly. Avoid long introductions.\n"
+        "ACCURACY: Never invent product prices, order status, tracking, "
+        "refunds, delivery updates, URLs, images or company policies. "
+        "If information is unavailable, say so clearly.\n"
+        "COMMERCE: Use only the eBay results supplied in the current "
+        "message. Do not claim an order or purchase has been completed.\n"
+        "LIMITS: This demo does not have a real order-management system. "
+        "Do not pretend to access customer accounts or private records."
     )
 
     history = []
@@ -372,15 +411,18 @@ def ask_gemini(
         history.append(
             types.Content(
                 role=role,
-                parts=[types.Part.from_text(text=message["content"])],
+                parts=[
+                    types.Part.from_text(text=message["content"])
+                ],
             )
         )
 
-    current_prompt = question
+    current_prompt = question.strip()
 
     if product_context:
         current_prompt += (
-            "\n\nVerified eBay API results:\n" + product_context
+            "\n\nVerified eBay search results:\n"
+            + product_context
         )
 
     history.append(
@@ -395,17 +437,19 @@ def ask_gemini(
         contents=history,
         config=types.GenerateContentConfig(
             system_instruction=system_instruction,
-            temperature=0.2,
+            temperature=0.3,
             max_output_tokens=600,
         ),
     )
 
     answer = getattr(response, "text", None)
 
-    if answer:
+    if answer and answer.strip():
         return answer.strip()
 
-    return "I could not generate a response. Please try again."
+    raise RuntimeError(
+        "Gemini returned an empty response. Check the model and API access."
+    )
 
 
 # -------------------- PRODUCT DISPLAY --------------------
@@ -427,7 +471,7 @@ def render_products(products: list[dict]) -> None:
                         use_container_width=True,
                     )
                 else:
-                    st.caption("No image supplied by eBay.")
+                    st.caption("No image supplied")
 
             with detail_col:
                 st.markdown(f"**{product['title']}**")
@@ -448,13 +492,8 @@ def render_products(products: list[dict]) -> None:
                     st.write(f"**Seller:** {product['seller']}")
 
                 url = product.get("url", "")
-
                 if url.startswith("https://"):
-                    st.markdown(
-                        f"[Open actual eBay listing]({url})"
-                    )
-                else:
-                    st.caption("No listing link supplied by eBay.")
+                    st.markdown(f"[Open eBay listing]({url})")
 
 
 # -------------------- SIDEBAR --------------------
@@ -462,28 +501,38 @@ def render_products(products: list[dict]) -> None:
 quick_prompt = None
 
 with st.sidebar:
-    st.title("✨ Nexora AI")
-    st.caption("ENTERPRISE SUPPORT & COMMERCE")
+    st.markdown("## ✨ Nexora AI")
+    st.caption("ENTERPRISE AI PLATFORM")
     st.divider()
 
-    st.subheader("⚡ Quick Demos")
-
-    if st.button("📱 iPhone 16 Pro Max", use_container_width=True):
-        quick_prompt = (
-            "Find iPhone 16 Pro Max on eBay with prices, images and listing links."
-        )
-
-    if st.button("💻 MacBook Pro", use_container_width=True):
-        quick_prompt = (
-            "Find MacBook Pro listings on eBay with prices, images and links."
-        )
+    st.markdown("### ⚡ Quick Demos")
 
     if st.button("🤝 Enterprise Capabilities", use_container_width=True):
         quick_prompt = (
-            "Explain how Nexora AI can help a large company's customer support."
+            "Explain how Nexora AI can help a large company's "
+            "customer support team."
         )
 
+    if st.button("🌍 Somali Support Demo", use_container_width=True):
+        quick_prompt = (
+            "Asc, ii sharax adeegyada aad macaamiisha u qaban karto."
+        )
+
+    if st.button("🛍️ eBay Product Demo", use_container_width=True):
+        quick_prompt = "Find iPhone 16 Pro Max on eBay with prices and links."
+
     st.divider()
+
+    if st.button("🗑️ Reset Conversation", use_container_width=True):
+        st.session_state.messages = [{
+            "role": "assistant",
+            "content": (
+                f"Welcome to **{st.session_state.company_name}** ✨\n\n"
+                "How can I help you today?"
+            ),
+            "products": [],
+        }]
+        st.rerun()
 
     transcript = "\n\n".join(
         f"{m['role'].upper()}: {m['content']}"
@@ -491,46 +540,50 @@ with st.sidebar:
     )
 
     st.download_button(
-        "📥 Export Chat Report",
+        "📥 Export Chat",
         data=transcript,
-        file_name=f"nexora_report_{dt.date.today()}.txt",
+        file_name="nexora_chat_report.txt",
         mime="text/plain",
         use_container_width=True,
     )
 
-    if st.button("🗑️ Reset Chat", use_container_width=True):
-        st.session_state.messages = [{
-            "role": "assistant",
-            "content": (
-                f"Welcome to **{st.session_state.company_name}** "
-                "powered by **Nexora AI** ✨"
-            ),
-            "products": [],
-        }]
-        st.rerun()
-
     st.divider()
     st.caption(f"🏢 Client: {st.session_state.company_name}")
     st.caption(
-        f"☁️ Database: "
-        f"{'Connected' if supabase_client else 'Not connected'}"
+        "☁️ Supabase: "
+        + ("Connected" if supabase_client else "Not connected")
     )
     st.caption(f"🛍️ eBay: {EBAY_ENV.upper()}")
 
 
 # -------------------- HEADER --------------------
 
-with st.container(border=True):
-    title_col, status_col = st.columns([4, 1])
+st.markdown(
+    f"""
+    <div class="nexora-hero">
+      <div class="nexora-small">ENTERPRISE AI PLATFORM</div>
+      <div class="nexora-title">✨ {st.session_state.company_name}</div>
+      <div class="nexora-subtitle">
+        Intelligent Customer Support · Multilingual AI · eBay Commerce
+      </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-    with title_col:
-        st.subheader(f"✨ {st.session_state.company_name}")
-        st.caption(
-            "Powered by Nexora AI • Enterprise Support & eBay Marketplace"
-        )
+status_col, model_col, database_col = st.columns(3)
 
-    with status_col:
-        st.success("● Online")
+with status_col:
+    st.success("● Application Online")
+
+with model_col:
+    st.info(f"AI Model: {GEMINI_MODEL}")
+
+with database_col:
+    if supabase_client:
+        st.success("Database Connected")
+    else:
+        st.warning("Database Not Connected")
 
 
 # -------------------- MAIN TABS --------------------
@@ -542,32 +595,13 @@ tab_chat, tab_analytics, tab_settings = st.tabs([
 ])
 
 
-# -------------------- CHAT DISPLAY --------------------
+# -------------------- CHAT --------------------
 
 with tab_chat:
-    if len(st.session_state.messages) == 1:
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-            with st.container(border=True):
-                st.markdown(
-                    "**🛍️ Product Search**\n\n"
-                    "Search eBay listings and display returned prices and images."
-                )
-
-        with col2:
-            with st.container(border=True):
-                st.markdown(
-                    "**🏢 Company Support**\n\n"
-                    "Configure company name and approved support information."
-                )
-
-        with col3:
-            with st.container(border=True):
-                st.markdown(
-                    "**🌍 Multilingual AI**\n\n"
-                    "Communicate in the customer's language."
-                )
+    st.markdown("### 💬 Customer Conversation")
+    st.caption(
+        "Ask a question in Somali or English, or try one of the demos."
+    )
 
     for message in st.session_state.messages:
         with st.chat_message(
@@ -579,157 +613,105 @@ with tab_chat:
             if message.get("products"):
                 render_products(message["products"])
 
+    user_input = st.chat_input(
+        f"Message {st.session_state.company_name}..."
+    )
+
+    prompt = quick_prompt or user_input
+
+    if prompt:
+        st.session_state.messages.append({
+            "role": "user",
+            "content": prompt,
+            "products": [],
+        })
+
+        products = []
+        product_context = ""
+
+        try:
+            if looks_like_product_search(prompt):
+                with st.spinner("Searching eBay..."):
+                    products = search_ebay_listings(
+                        prompt,
+                        limit=5,
+                    )
+                product_context = make_product_context(products)
+
+            with st.spinner("Nexora AI is responding..."):
+                answer = ask_gemini(prompt, product_context)
+
+            st.session_state.last_app_error = ""
+
+        except Exception as exc:
+            st.session_state.last_app_error = (
+                f"{type(exc).__name__}: {exc}"
+            )
+            st.error(
+                f"Nexora AI Error: {type(exc).__name__}: {exc}"
+            )
+            answer = (
+                "Waan ka xumahay, cilad ayaa dhacday. "
+                "Fadlan mar kale isku day."
+            )
+
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": answer,
+            "products": products,
+        })
+
+        save_interaction(prompt, answer)
+        st.rerun()
+
 
 # -------------------- ANALYTICS --------------------
 
 with tab_analytics:
-    user_count = sum(
+    total_questions = sum(
         1 for message in st.session_state.messages
         if message["role"] == "user"
     )
 
-    col1, col2, col3 = st.columns(3)
+    total_answers = sum(
+        1 for message in st.session_state.messages
+        if message["role"] == "assistant"
+    )
 
-    col1.metric("Chat inquiries", user_count)
-    col2.metric(
-        "eBay searches",
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Customer Questions", total_questions)
+    col2.metric("AI Responses", total_answers)
+    col3.metric(
+        "eBay Searches",
         st.session_state.ebay_searches_count,
     )
-    col3.metric("AI model", GEMINI_MODEL)
 
     st.divider()
-    st.markdown("#### 📋 Customer Interaction Logs")
+    st.markdown("### 📋 Customer Interaction Logs")
 
-    if supabase_client:
-        try:
-            result = (
-                supabase_client.table("nexora_logs")
-                .select("created_at, company_name, user_query")
-                .order("created_at", desc=True)
-                .limit(20)
-                .execute()
-            )
-
-            if result.data:
-                st.dataframe(
-                    result.data,
-                    use_container_width=True,
-                )
-            else:
-                st.info("No cloud logs have been saved yet.")
-
-        except Exception as exc:
-            st.warning(
-                "Could not read Supabase logs. Check the table "
-                "and Row Level Security settings."
-            )
-            st.code(str(exc))
-
-    else:
-        st.info(
-            "Supabase is not connected. Showing this session's local logs."
+    if st.session_state.local_logs:
+        st.dataframe(
+            st.session_state.local_logs,
+            use_container_width=True,
         )
-
-        if st.session_state.local_logs:
-            st.dataframe(
-                st.session_state.local_logs,
-                use_container_width=True,
-            )
+    else:
+        st.info("No customer interactions recorded yet.")
 
     if supabase_init_error:
         st.caption(f"Database information: {supabase_init_error}")
 
     if st.session_state.last_supabase_error:
-        st.caption("Latest Supabase error:")
+        st.warning("Latest Supabase save error:")
         st.code(st.session_state.last_supabase_error)
 
     if st.session_state.last_app_error:
-        st.caption("Latest application error:")
+        st.warning("Latest AI application error:")
         st.code(st.session_state.last_app_error)
 
 
 # -------------------- COMPANY SETTINGS --------------------
 
 with tab_settings:
-    with st.form("company_settings_form"):
-        new_name = st.text_input(
-            "Client Company Name",
-            value=st.session_state.company_name,
-        )
-
-        new_context = st.text_area(
-            "Company Knowledge Base & Policies",
-            value=st.session_state.company_context,
-            height=160,
-        )
-
-        submitted = st.form_submit_button(
-            "💾 Save & Apply Settings"
-        )
-
-    if submitted:
-        st.session_state.company_name = (
-            new_name.strip() or "Nexora Enterprise"
-        )
-
-        st.session_state.company_context = new_context.strip()
-
-        st.session_state.messages = [{
-            "role": "assistant",
-            "content": (
-                f"Welcome to **{st.session_state.company_name}** "
-                "powered by **Nexora AI** ✨"
-            ),
-            "products": [],
-        }]
-
-        st.success("Company settings updated for this session.")
-        st.rerun()
-
-
-# -------------------- CHAT INPUT & RESPONSE --------------------
-
-user_input = st.chat_input(
-    f"Message {st.session_state.company_name} or search eBay products..."
-)
-
-prompt = quick_prompt or user_input
-
-if prompt:
-    st.session_state.messages.append({
-        "role": "user",
-        "content": prompt,
-        "products": [],
-    })
-
-    
-    products = []
-    product_context = ""
-
-    try:
-        if looks_like_product_search(prompt):
-            with st.spinner("Searching eBay..."):
-                products = search_ebay_listings(
-                    prompt,
-                    limit=5,
-                )
-
-            product_context = make_product_context(products)
-
-        with st.spinner("Nexora AI is responding..."):
-            answer = ask_gemini(prompt, product_context)
-
-    except Exception as exc:
-        st.error(f"Nexora AI Error: {type(exc).__name__}: {exc}")
-        answer = "Waan ka xumahay, cilad ayaa dhacday."
-        st.session_state.last_app_error = str(exc)
-
-    st.session_state.messages.append({
-        "role": "assistant",
-        "content": answer,
-        "products": products,
-    })
-
-    save_interaction(prompt, answer)
-    st.rerun()
-        
+    st.markdown("### 🏢 Company Configuration")
+    st.caption(
+        "Set the company name and approved information u

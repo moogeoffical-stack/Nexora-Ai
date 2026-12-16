@@ -275,7 +275,6 @@ def ask_gemini(question: str, product_context: str = "") -> str:
             )
             if res.text and res.text.strip():
                 return res.text.strip()
-    raise RuntimeError("Empty response from Gemini.")
         except Exception as exc:
             last_err = exc
             time.sleep(1)
@@ -283,8 +282,6 @@ def ask_gemini(question: str, product_context: str = "") -> str:
 
     raise RuntimeError(f"All AI models are temporarily busy: {last_err}")
 
-def render_products(products: list[dict]) -> None:
-    
 def render_products(products: list[dict]) -> None:
     if not products:
         return

@@ -269,7 +269,7 @@ def render_products(products: list[dict]) -> None:
     if not products:
         return
     st.markdown("#### 🛍️ eBay Product Results")
-        for p in products:
+    for p in products:
         with st.container(border=True):
             c1, c2 = st.columns([1, 3])
             with c1:

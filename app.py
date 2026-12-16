@@ -41,7 +41,8 @@ EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID", "")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET", "")
 EBAY_ENV = (get_secret("EBAY_ENV", "production") or "production").lower()
 SUPABASE_URL = get_secret("SUPABASE_URL", "")
-SUPABASE_KEY = get_secret("SUPABASE_KEY", "")
+SUPABASE_KEY = get_secret("SUPABASE_ANON_KEY", "")
+
 
 if not GEMINI_API_KEY:
     st.error("⚠️ Please add GEMINI_API_KEY in Render Environment Variables or Streamlit Secrets.")

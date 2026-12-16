@@ -179,8 +179,7 @@ def clean_product_query(text: str) -> str:
     cleaned = re.sub(
         r"(?i)\b(ebay|find me|find|show me|search for|buy|purchase|with prices|and links|"
         r"imisa|ayay|siisana|siisaa|la siiyaa|qiimaha|qiime|ii raadi|raadi|ii sheeg|"
-        r"waxaan rabaa|ama|iyo|sxb|mahadsanid|ka|ku|ee)\b",
-        " ",
+                r"sawirrada|sawir|link-yada|link|waxaan rabaa|ama|iyo|sxb|mahadsanid|ka|ku|ee)\b",
         text,
     )
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" ?!.,")

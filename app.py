@@ -381,3 +381,42 @@ with tab_chat:
                     products = search_ebay_listings(prompt, limit=5)
                 p_ctx = make_product_context(products)
 
+            with st.spinner("Nexora AI is responding..."):
+                answer = ask_gemini(prompt, p_ctx)
+            st.session_state.last_app_error = ""
+        except Exception as exc:
+            st.session_state.last_app_error = f"{type(exc).__name__}: {exc}"
+            answer = f"⚠️ **Cilad eBay/API:** {exc}"
+
+        st.session_state.messages.append({"role": "assistant", "content": answer, "products": products})
+        save_interaction(prompt, answer)
+        st.rerun()
+
+with tab_analytics:
+    q_cnt = sum(1 for m in st.session_state.messages if m["role"] == "user")
+    a_cnt = sum(1 for m in st.session_state.messages if m["role"] == "assistant")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Customer Questions", q_cnt)
+    c2.metric("AI Responses", a_cnt)
+    c3.metric("eBay Live Searches", st.session_state.ebay_searches_count)
+    st.divider()
+    if st.session_state.local_logs:
+        st.dataframe(st.session_state.local_logs, use_container_width=True)
+    else:
+        st.info("No interactions recorded yet.")
+    transcript = "\n\n".join(f"{m['role'].upper()}: {m['content']}" for m in st.session_state.messages)
+    st.download_button("📥 Download Executive Report", data=transcript, file_name="nexora_report.txt", mime="text/plain", use_container_width=True)
+    if st.session_state.last_app_error:
+        st.code(st.session_state.last_app_error)
+
+with tab_settings:
+    st.markdown("### 🏢 Company & Security Configuration")
+    with st.form("company_settings_form"):
+        new_name = st.text_input("Organization Name", value=st.session_state.company_name)
+        new_ctx = st.text_area("Company Knowledge Base, Security & Refund Policies", value=st.session_state.company_context, height=180)
+        if st.form_submit_button("💾 Save Enterprise Settings", type="primary", use_container_width=True):
+            st.session_state.company_name = new_name.strip() or "Nexora Enterprise"
+            st.session_state.company_context = new_ctx.strip()
+            st.success("✅ Enterprise settings updated!")
+            st.rerun()
+        

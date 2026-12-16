@@ -13,40 +13,17 @@ try:
 except ImportError:
     create_client = None
 
-st.set_page_config(page_title="Nexora AI | Enterprise Intelligence", page_icon="✨", layout="wide")
+st.set_page_config(page_title="Nexora AI | Enterprise Platform", page_icon="✨", layout="wide")
 
 st.markdown("""
 <style>
 #MainMenu, footer {visibility: hidden;}
 header {background: transparent !important;}
-.stApp {background: radial-gradient(circle at top right, #1e1b4b 0%, #090d16 50%, #04060b 100%); color: #f8fafc;}
-.block-container {padding-top: 1.4rem !important; max-width: 940px !important;}
-[data-testid="stSidebar"] {background: rgba(15, 23, 42, 0.94) !important; border-right: 1px solid rgba(99, 102, 241, 0.25);}
-.nexora-header {
-    background: linear-gradient(135deg, rgba(30, 27, 75, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
-    border: 1px solid rgba(129, 140, 248, 0.35);
-    box-shadow: 0 12px 32px -10px rgba(79, 70, 229, 0.45);
-    border-radius: 20px; padding: 1.4rem 1.8rem; margin-bottom: 1.3rem;
-    display: flex; align-items: center; justify-content: space-between;
-}
-.nexora-title {font-size: 1.65rem; font-weight: 700; color: #ffffff; margin: 0;}
-.nexora-subtitle {color: #cbd5e1; font-size: 0.88rem; margin-top: 0.25rem;}
-.status-pill {
-    background: rgba(16, 185, 129, 0.14); color: #34d399;
-    border: 1px solid rgba(16, 185, 129, 0.45);
-    padding: 0.35rem 0.9rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
-}
-.kpi-grid, .feature-grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.95rem; margin: 1rem 0 1.4rem 0;}
-.kpi-card, .feature-card {background: rgba(30, 41, 59, 0.52); border: 1px solid rgba(129, 140, 248, 0.25); border-radius: 16px; padding: 1.15rem;}
-.kpi-label {color: #94a3b8; font-size: 0.76rem; font-weight: 600; text-transform: uppercase;}
-.kpi-value {color: #ffffff; font-size: 1.7rem; font-weight: 700; margin-top: 0.25rem;}
-.kpi-sub {color: #34d399; font-size: 0.75rem; margin-top: 0.2rem;}
-.feature-title {color: #f1f5f9; font-weight: 600; font-size: 0.95rem; margin-bottom: 0.25rem;}
-.feature-desc {color: #94a3b8; font-size: 0.81rem; line-height: 1.45;}
-[data-testid="stChatMessage"] {background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 16px; padding: 1rem 1.3rem; margin-bottom: 0.75rem;}
-[data-testid="stChatMessage"] img {max-width: 185px !important; border-radius: 12px; margin-top: 8px;}
-div.stButton > button {background: rgba(99, 102, 241, 0.16); color: #c7d2fe; border: 1px solid rgba(99, 102, 241, 0.38); border-radius: 10px; font-size: 0.82rem; padding: 0.45rem 0.9rem;}
-div.stButton > button:hover {background: rgba(99, 102, 241, 0.35); border-color: #818cf8; color: #ffffff;}
+.stApp {background: radial-gradient(circle at top right, #1e1b4b 0%, #090d16 55%, #04060b 100%); color: #f8fafc;}
+.block-container {padding-top: 1.5rem !important; max-width: 920px !important;}
+[data-testid="stSidebar"] {background: rgba(15, 23, 42, 0.95) !important; border-right: 1px solid rgba(99, 102, 241, 0.25);}
+[data-testid="stChatMessage"] {background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 16px; padding: 1rem 1.25rem;}
+[data-testid="stChatMessage"] img {max-width: 185px !important; border-radius: 10px; margin-top: 8px;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -104,7 +81,7 @@ def log_interaction(q_text, r_text):
     st.session_state.local_logs.insert(0, {
         "Time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "Company": st.session_state.company_name,
-        "Query": q_text[:85] + ("..." if len(q_text) > 85 else ""),
+        "Query": q_text[:85],
         "Status": "Resolved"
     })
     if supabase_client:
@@ -201,12 +178,49 @@ def generate_with_fallback(history):
     return f"⚠️ **Model Error ({last_err.code if last_err else 'Timeout'}):** {last_err.message if last_err else 'Please try again.'}"
 
 with st.sidebar:
-    st.markdown("### ✨ Nexora AI\n`ENTERPRISE SAAS PLATFORM`")
-    page = st.radio("Navigation", ["💬 AI Support & Commerce", "📊 Enterprise Analytics", "🏢 Company Settings"], label_visibility="collapsed")
-    st.markdown("---")
+    st.title("✨ Nexora AI")
+    st.caption("ENTERPRISE SAAS PLATFORM")
+    st.divider()
     quick_prompt = None
-    if page == "💬 AI Support & Commerce":
-        st.markdown("#### ⚡ Quick Corporate Demos")
-        if st.button("📱 Qiimaha iPhone 16 Pro Max", use_container_width=True):
-            quick_prompt = "Raadi qiimaha iPhone 16 Pro Max ee eBay"
-                                 
+    st.subheader("⚡ Quick Demos")
+    if st.button("📱 Qiimaha iPhone 16 Pro Max", use_container_width=True):
+        quick_prompt = "Raadi qiimaha iPhone 16 Pro Max ee eBay"
+    if st.button("💻 MacBook Pro M3 Deals", use_container_width=True):
+        quick_prompt = "Search MacBook Pro M3 prices on eBay"
+    if st.button("🤝 Adeegyada Shirkadda", use_container_width=True):
+        quick_prompt = "Maxay yihiin adeegyada muhiimka ah ee shirkaddan iyo Nexora AI?"
+    st.divider()
+    transcript = "\n\n".join([f"{m['role'].upper()}: {m['content']}" for m in st.session_state.messages])
+    st.download_button("📥 Export Chat Report", data=transcript, file_name=f"nexora_{datetime.date.today()}.txt", use_container_width=True)
+    if st.button("🗑️ Reset Chat", use_container_width=True):
+        st.session_state.messages = [{"role": "assistant", "content": get_welcome_msg()}]
+        st.rerun()
+    st.divider()
+    st.caption(f"🏢 **Client:** {st.session_state.company_name}")
+    st.caption(f"☁️ **Database:** {'Connected (Supabase)' if supabase_client else 'Active (Session)'}")
+
+with st.container(border=True):
+    col_h1, col_h2 = st.columns([4, 1])
+    with col_h1:
+        st.subheader(f"✨ {st.session_state.company_name}")
+        st.caption("Powered by Nexora AI • Autonomous Enterprise Support & Live eBay Marketplace")
+    with col_h2:
+        st.success("● Online")
+
+tab_chat, tab_analytics, tab_settings = st.tabs(["💬 AI Support & Commerce", "📊 Enterprise Analytics", "🏢 Company Settings"])
+
+with tab_chat:
+    if len(st.session_state.messages) == 1:
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            with st.container(border=True):
+                st.markdown("**🛍️ Live eBay Sourcing**\n\nReal-time global pricing, product images, and verified links.")
+        with c2:
+            with st.container(border=True):
+                st.markdown("**🏢 White-Label Ready**\n\nCustom brand persona tailored to any company's policies.")
+        with c3:
+            with st.container(border=True):
+                st.markdown("**🌍 Somali & English**\n\nUltra-fast bilingual AI built for modern businesses.")
+
+    for msg in st.session_state.messages:
+                    

@@ -844,9 +844,8 @@ if prompt:
 
         with tab_chat:
 
-            with st.chat_message(
-                "assistant",
-                with st.chat_message(
+          with st.chat_message(
     "assistant",
     avatar="✨",
-):
+):  
+

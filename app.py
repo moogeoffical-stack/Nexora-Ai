@@ -595,13 +595,13 @@ with tab_chat:
 
             save_interaction(prompt, answer)
 
-        except Exception as exc:
-            st.session_state.last_app_error = str(exc)
-            st.error(f"DEBUG ERROR: {exc}")
+                except Exception as exc:
+            error_detail = f"{type(exc).__name__}: {exc}"
+            st.session_state.last_app_error = error_detail
 
-            error_message = (
-                "Waan ka xumahay, cilad ayaa dhacday. "
-                "Fadlan mar kale isku day."
+            answer = f"NEXORA DEBUG ERROR: {error_detail}"
+            sources = []
+            products = []
             )
 
             st.session_state.messages.append({

@@ -210,8 +210,8 @@ def save_interaction(question: str, answer: str) -> None:
 def ebay_host() -> str:
     if EBAY_ENV == "sandbox":
         return "https://ebay.com"
-    return "https://ebay.com"
-
+        return "https://api." + "ebay.com"
+        
 
 def get_ebay_access_token() -> str:
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
@@ -233,7 +233,7 @@ def get_ebay_access_token() -> str:
         },
         data={
             "grant_type": "client_credentials",
-            "scope": "https://ebay.com",
+                        "scope": "https://api." + "https://ebay.com",
         },
         timeout=20,
     )

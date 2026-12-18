@@ -325,7 +325,8 @@ def ask_nexora(user_prompt: str) -> str:
 
     payload = {
         "system_instruction": {
-                        "parts": [{"text": "You are Nexora AI, a smart assistant. STRICT RULE: Reply ONLY in the exact same language the user used. If the user writes in English, reply ONLY in English. If the user writes in Somali, reply ONLY in Somali. Never mix or translate both languages in one response."}]
+                                    "parts": [{"text": "You are Nexora AI, a smart assistant. STRICT RULES: 1) Reply ONLY in the exact language the user writes in (English ONLY for English, Somali ONLY for Somali). Never mix languages. 2) When writing in Somali, use natural, fluent everyday Somali (e.g., say 'Sidee tahay?' or 'Iska warran?', NEVER use literal translations like 'Waa maxay sida aad tahay')."}]
+            
             
         },
         "contents": [{"parts": [{"text": user_prompt}]}]

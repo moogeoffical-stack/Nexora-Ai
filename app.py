@@ -299,3 +299,81 @@ def search_ebay_listings(raw_query: str, limit: int = 5) -> list[dict[str, Any]]
     query = clean_product_query(raw_query)
     if not query:
         return []
+    headers = get_ebay_headers()
+    if not headers:
+        return []
+
+    host = "api." + "ebay.com"
+    url = f"https://{host}/buy/browse/v1/item_summary/search"
+    params = {"q": query, "limit": limit}
+
+    try:
+        response = requests.get(url, headers=headers, params=params, timeout=15)
+        if response.status_code != 200:
+            return []
+        data = response.json()
+        return data.get("itemSummaries", [])
+    except Exception:
+        return []
+
+
+# --- QAYBTA SHAASHADDA (STREAMLIT UI) ---
+st.set_page_config(page_title="Nexora AI", page_icon="🤖", layout="wide")
+st.title("🤖 Nexora AI")
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+        if "items" in msg and msg["items"]:
+            cols = st.columns(min(len(msg["items"]), 3))
+            for idx, item in enumerate(msg["items"][:3]):
+                with cols[idx]:
+                    img = get_item_image(item)
+                    if img:
+                        st.image(img, use_container_width=True)
+                    st.markdown(f"**{item.get('title', 'Alaab')}**")
+                    price = item.get("price", {})
+                    if price:
+                        st.write(f"Qiimaha: {price.get('value')} {price.get('currency')}")
+                    if item.get("itemWebUrl"):
+                        st.markdown(f"[Ka eeg eBay]({item['itemWebUrl']})")
+
+if prompt := st.chat_input("Qor su'aashaada ama alaabta aad raadinayso..."):
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+
+    with st.chat_message("assistant"):
+        items = []
+        if looks_like_ebay_request(prompt):
+            with st.spinner("Waxaan ka raadinayaa eBay..."):
+                items = search_ebay_listings(prompt, limit=3)
+
+        if items:
+            reply = f"Waa kuwan alaabooyinka aan kuu helay ee la xidhiidha **{prompt}**:"
+        else:
+            reply = ask_nexora(prompt)
+
+        st.markdown(reply)
+        if items:
+            cols = st.columns(min(len(items), 3))
+            for idx, item in enumerate(items[:3]):
+                with cols[idx]:
+                    img = get_item_image(item)
+                    if img:
+                        st.image(img, use_container_width=True)
+                    st.markdown(f"**{item.get('title', 'Alaab')}**")
+                    price = item.get("price", {})
+                    if price:
+                        st.write(f"Qiimaha: {price.get('value')} {price.get('currency')}")
+                    if item.get("itemWebUrl"):
+                        st.markdown(f"[Ka eeg eBay]({item['itemWebUrl']})")
+
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": reply,
+            "items": items
+        })

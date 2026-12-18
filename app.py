@@ -93,7 +93,7 @@ def get_secret(name: str, default: str = "") -> str:
 
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-3.5-flash-lite")
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET")
 EBAY_ENV = get_secret("EBAY_ENV", "sandbox").lower()
@@ -606,4 +606,4 @@ with tab_chat:
         save_interaction(prompt, answer)
         st.rerun()
                 
-        products = search_ebay_listings(prompt, limit=5)
+        

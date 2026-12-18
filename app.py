@@ -299,7 +299,7 @@ def search_ebay_listings(raw_query: str, limit: int = 5) -> list[dict[str, Any]]
     query = clean_product_query(raw_query)
     if not query:
         return []
-try:
+    try:
         token = get_ebay_access_token()
     except Exception as e:
         st.warning(f"eBay Digniin: {e}")

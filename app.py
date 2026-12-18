@@ -315,7 +315,26 @@ def search_ebay_listings(raw_query: str, limit: int = 5) -> list[dict[str, Any]]
         return data.get("itemSummaries", [])
     except Exception:
         return []
-
+def ask_nexora(user_prompt: str) -> str:
+    api_key = os.getenv("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
+    if not api_key:
+        return "Khalad: GEMINI_API_KEY kuma jiro Secrets."
+    
+    g_host = "generativelanguage." + "googleapis.com"
+    url = f"https://{g_host}/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    payload = {
+        "system_instruction": {
+            "parts": [{"text": "Waxaad tahay Nexora AI, kaaliye caqli badan oo u jawaaba sida ChatGPT. U jawaab luuqadda uu isticmaaluhu kula hadlo (sida Soomaali ama Ingiriisi) si cad oo faahfaahsan."}]
+        },
+        "contents": [{"parts": [{"text": user_prompt}]}]
+    }
+    try:
+        res = requests.post(url, json=payload, timeout=20)
+        data = res.json()
+        return data["candidates"][0]["content"]["parts"][0]["text"]
+    except Exception as e:
+        return f"Khalad ayaa dhacay: {e}"
+    
 
 # --- QAYBTA SHAASHADDA (STREAMLIT UI) ---
 st.set_page_config(page_title="Nexora AI", page_icon="🤖", layout="wide")

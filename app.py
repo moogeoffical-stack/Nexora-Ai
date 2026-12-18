@@ -606,4 +606,4 @@ with tab_chat:
         save_interaction(prompt, answer)
         st.rerun()
                 
-        
+        products = search_ebay_listings(prompt, limit=5)

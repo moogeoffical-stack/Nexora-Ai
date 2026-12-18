@@ -568,8 +568,7 @@ with tab_chat:
         products = []
         product_context = ""
         sources = []
-
-                try:
+        try:
             if looks_like_ebay_request(prompt):
                 try:
                     with st.spinner("Searching eBay..."):

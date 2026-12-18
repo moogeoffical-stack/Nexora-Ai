@@ -569,15 +569,14 @@ with tab_chat:
         product_context = ""
         sources = []
 
-        
-        try:
+                try:
             if looks_like_ebay_request(prompt):
                 try:
-                    with st.spinner("Searching real eBay listings..."):
+                    with st.spinner("Searching eBay..."):
                         products = search_ebay_listings(prompt, limit=5)
                     product_context = make_product_context(products)
                 except Exception as ebay_exc:
-                    st.warning(f"eBay search unavailable: {ebay_exc}")
+                    st.warning(f"eBay error: {ebay_exc}")
                     product_context = ""
 
             with st.spinner("Nexora AI is responding..."):
@@ -599,6 +598,7 @@ with tab_chat:
 
         except Exception as exc:
             st.session_state.last_app_error = str(exc)
+            st.error(f"DEBUG ERROR: {exc}")
 
             error_message = (
                 "Waan ka xumahay, cilad ayaa dhacday. "

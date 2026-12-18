@@ -321,7 +321,7 @@ def ask_nexora(user_prompt: str) -> str:
         return "Khalad: GEMINI_API_KEY kuma jiro Secrets."
     
     g_host = "generativelanguage." + "googleapis.com"
-    url = f"https://{g_host}/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
+        url = f"https://{g_host}/v1beta/models/gemini-3.8-flash:generateContent?key={api_key}"
     payload = {
         "system_instruction": {
             "parts": [{"text": "Waxaad tahay Nexora AI, kaaliye caqli badan oo u jawaaba sida ChatGPT. U jawaab luuqadda uu isticmaaluhu kula hadlo (sida Soomaali ama Ingiriisi) si cad oo faahfaahsan."}]

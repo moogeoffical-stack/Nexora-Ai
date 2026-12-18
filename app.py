@@ -323,16 +323,13 @@ def ask_nexora(user_prompt: str) -> str:
     g_host = "generativelanguage." + "googleapis.com"
     url = f"https://{g_host}/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
 
-    payload = {
+        payload = {
         "system_instruction": {
             "parts": [{"text": "Waxaad tahay Nexora AI, kaaliye caqli badan oo u jawaaba sida ChatGPT. U jawaab luuqadda uu isticmaaluhu kula hadlo (sida Soomaali ama Ingiriisi) si cad oo faahfaahsan."}]
         },
-        "contents": [{"parts": [{"text": user_prompt}]}],
-        "generationConfig": {
-            "thinkingConfig": {"thinkingBudget": 0}
-                }
-        
-    }
+        "contents": [{"parts": [{"text": user_prompt}]}]
+        }
+
     try:
         res = requests.post(url, json=payload, timeout=60)
         data = res.json()

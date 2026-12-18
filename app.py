@@ -568,6 +568,7 @@ with tab_chat:
         products = []
         product_context = ""
         sources = []
+        
         try:
             if looks_like_ebay_request(prompt):
                 try:
@@ -585,34 +586,23 @@ with tab_chat:
                 )
 
             st.session_state.last_search_used = search_used
+            st.session_state.last_app_error = ""
 
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": answer,
-                "products": products,
-                "sources": sources,
-            })
-
-            save_interaction(prompt, answer)
-
-                except Exception as exc:
+        except Exception as exc:
             error_detail = f"{type(exc).__name__}: {exc}"
             st.session_state.last_app_error = error_detail
-
             answer = f"NEXORA DEBUG ERROR: {error_detail}"
             sources = []
             products = []
-            )
 
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": error_message,
-                "products": [],
-                "sources": [],
-            })
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": answer,
+            "products": products,
+            "sources": sources,
+        })
 
-            save_interaction(prompt, error_message)
-
+        save_interaction(prompt, answer)
         st.rerun()
         
 

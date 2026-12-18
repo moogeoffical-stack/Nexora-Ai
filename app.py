@@ -326,10 +326,14 @@ def ask_nexora(user_prompt: str) -> str:
         "system_instruction": {
             "parts": [{"text": "Waxaad tahay Nexora AI, kaaliye caqli badan oo u jawaaba sida ChatGPT. U jawaab luuqadda uu isticmaaluhu kula hadlo (sida Soomaali ama Ingiriisi) si cad oo faahfaahsan."}]
         },
-        "contents": [{"parts": [{"text": user_prompt}]}]
+        "contents": [{"parts": [{"text": user_prompt}]}],
+        "generationConfig": {
+            "thinkingConfig": {"thinkingBudget": 0}
+                }
+        
     }
     try:
-        res = requests.post(url, json=payload, timeout=20)
+        res = requests.post(url, json=payload, timeout=60)
         data = res.json()
         if "candidates" in data:
             return data["candidates"][0]["content"]["parts"][0]["text"]

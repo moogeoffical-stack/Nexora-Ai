@@ -298,3 +298,4 @@ def looks_like_ebay_request(text: str) -> bool:
 def search_ebay_listings(raw_query: str, limit: int = 5) -> list[dict[str, Any]]:
     query = clean_product_query(raw_query)
     if not query:
+        return []

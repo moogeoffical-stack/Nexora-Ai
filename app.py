@@ -301,7 +301,7 @@ def search_ebay_listings(raw_query: str, limit: int = 5) -> list[dict[str, Any]]
         return []
         try:
         token = get_ebay_access_token()
-    except Exception:
+        except Exception:
         return []
 
     headers = {

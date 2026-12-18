@@ -299,10 +299,17 @@ def search_ebay_listings(raw_query: str, limit: int = 5) -> list[dict[str, Any]]
     query = clean_product_query(raw_query)
     if not query:
         return []
-    headers = get_ebay_headers()
-    if not headers:
+        try:
+        token = get_ebay_access_token()
+    except Exception:
         return []
 
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "X-EBAY-C-MARKETPLACE-ID": "EBAY_US",
+        "Accept": "application/json",
+    }
+    
     host = "api." + "ebay.com"
     url = f"https://{host}/buy/browse/v1/item_summary/search"
     params = {"q": query, "limit": limit}

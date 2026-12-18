@@ -573,4 +573,154 @@ with tab_chat:
             if looks_like_ebay_request(prompt):
                 with st.spinner("eBay listings-ka dhabta ah ayaan raadinayaa..."):
                     products = search_ebay_listings(prompt, limit=5)
-                pr
+                
+            product_context = make_product_context(products)
+
+        except Exception as ebay_exc:
+            st.warning(f"eBay search ma shaqayn: {ebay_exc}")
+            product_context = "eBay search is currently unavailable. Do not invent marketplace listings."
+
+        with st.spinner("✨ Nexora AI is responding..."):
+            answer, sources, search_used = ask_nexora(
+                prompt,
+                product_context
+            )
+
+        st.session_state.last_search_used = search_used
+
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": answer,
+            "products": products,
+            "sources": sources,
+        })
+
+        save_interaction(prompt, answer)
+
+    except Exception as exc:
+        st.session_state.last_app_error = str(exc)
+
+        error_message = (
+            "Waan ka xumahay, cilad ayaa dhacday. "
+            "Fadlan mar kale isku day."
+        )
+
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": error_message,
+            "products": [],
+            "sources": [],
+        })
+
+        save_interaction(prompt, error_message)
+
+    st.rerun()
+
+
+# ============================================================
+# ANALYTICS — NEXORA AI
+# ============================================================
+
+with tab_analytics:
+    st.markdown("### 📊 Enterprise Analytics")
+    st.caption("Interaction statistics for this active session.")
+
+    total_interactions = len(st.session_state.local_logs)
+    total_searches = st.session_state.ebay_searches_count
+
+    metric1, metric2, metric3 = st.columns(3)
+
+    metric1.metric("Total Interactions", total_interactions)
+    metric2.metric("eBay Searches", total_searches)
+    metric3.metric(
+        "Database",
+        "Connected" if supabase_client else "Session Only"
+    )
+
+    st.divider()
+
+    st.markdown("#### Recent Activity")
+
+    if st.session_state.local_logs:
+        st.dataframe(
+            st.session_state.local_logs,
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info("Weli wax interactions ah lama diiwaangelin.")
+
+    if st.session_state.last_supabase_error:
+        st.warning(
+            "Supabase error: "
+            + st.session_state.last_supabase_error
+        )
+
+
+# ============================================================
+# COMPANY SETTINGS
+# ============================================================
+
+with tab_settings:
+    st.markdown("### 🏢 Company Settings")
+
+    st.caption(
+        "Change the company name and approved information "
+        "used by Nexora AI."
+    )
+
+    company_name_input = st.text_input(
+        "Company Name",
+        value=st.session_state.company_name,
+        key="company_name_input",
+    )
+
+    company_context_input = st.text_area(
+        "Approved Company Information",
+        value=st.session_state.company_context,
+        height=220,
+        key="company_context_input",
+        help="Geli xogta shirkadda ee la oggolaaday. Ha gelin xog gaar ah oo aan loo baahnayn.",
+    )
+
+    if st.button("💾 Save Company Settings", type="primary"):
+        new_name = company_name_input.strip()
+
+        if new_name:
+            st.session_state.company_name = new_name
+
+        st.session_state.company_context = company_context_input.strip()
+
+        st.success("Company settings waxaa lagu kaydiyey session-kan.")
+        st.rerun()
+
+    st.divider()
+
+    st.markdown("#### Platform Configuration")
+
+    st.write(
+        "Gemini API: ",
+        "Connected" if GEMINI_API_KEY else "Not configured"
+    )
+
+    st.write(
+        "Supabase: ",
+        "Connected" if supabase_client else "Not connected"
+    )
+
+    st.write(
+        "eBay credentials: ",
+        "Configured"
+        if EBAY_CLIENT_ID and EBAY_CLIENT_SECRET
+        else "Missing"
+    )
+
+    st.caption(
+        "Company settings-ka hadda waxay ku kaydsan yihiin session-ka. "
+        "Persistent company storage iyo user authentication wali waa in la hirgeliyaa."
+    )
+
+# ============================================================
+# END OF NEXORA AI
+# ============================================================
+

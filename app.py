@@ -568,13 +568,14 @@ with tab_chat:
         products = []
         product_context = ""
         sources = []
-        
         try:
             if looks_like_ebay_request(prompt):
                 try:
                     with st.spinner("Searching eBay..."):
                         products = search_ebay_listings(prompt, limit=5)
+
                     product_context = make_product_context(products)
+
                 except Exception as ebay_exc:
                     st.warning(f"eBay error: {ebay_exc}")
                     product_context = ""
@@ -604,7 +605,5 @@ with tab_chat:
 
         save_interaction(prompt, answer)
         st.rerun()
+                
         
-
-
-

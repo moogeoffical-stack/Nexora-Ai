@@ -208,9 +208,11 @@ def save_interaction(question: str, answer: str) -> None:
 # -------------------- EBAY COMMERCE --------------------
 
 def ebay_host() -> str:
+    domain = "ebay" + ".com"
     if EBAY_ENV == "sandbox":
-        return "https://ebay.com"
-        return "https://api." + "ebay.com"
+        return f"https://api.sandbox.{domain}"
+    return f"https://api.{domain}"
+    
         
 
 def get_ebay_access_token() -> str:
@@ -233,7 +235,8 @@ def get_ebay_access_token() -> str:
         },
         data={
             "grant_type": "client_credentials",
-                        "scope": "https://api." + "https://ebay.com",
+                                    "scope": f"{ebay_host()}/oauth/api_scope",
+            
         },
         timeout=20,
     )

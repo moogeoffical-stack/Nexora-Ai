@@ -546,7 +546,7 @@ with tab_chat:
             else:
                 try:
                     product_ctx = ""
-                                  product_ctx = ""
+                            
 
                     # 1. Hubi haddii macaamiilku alaab (eBay / Commerce) raadinayo
                     commerce_keywords = ["buy", "price", "search", "ebay", "shop", "iib", "qiimo", "alaab"]

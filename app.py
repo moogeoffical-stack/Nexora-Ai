@@ -35,11 +35,12 @@ st.set_page_config(
 st.markdown(
     """
     <style>
+    @import url('https://googleapis.com');
     #MainMenu, footer {visibility: hidden;}
     header {background: transparent !important;}
     html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
     .stApp {
-        background: radial-gradient(ellipse at 15% 0%, #1e1b4b 0%, transparent 40%),
+        background: radial-gradient(ellipse at 15% 0%, #1e1b4b 0%, transparent 45%),
                     linear-gradient(135deg, #060913 0%, #0f172a 55%, #070b14 100%);
         color: #f8fafc;
     }
@@ -71,11 +72,12 @@ st.markdown(
         padding: 14px;
     }
     .nexora-hero {
-        background: linear-gradient(120deg, rgba(49, 46, 129, 0.6), rgba(15, 23, 42, 0.85));
-        border: 1px solid rgba(129, 140, 248, 0.35);
+        background: linear-gradient(120deg, rgba(49, 46, 129, 0.65), rgba(15, 23, 42, 0.9));
+        border: 1px solid rgba(129, 140, 248, 0.4);
         border-radius: 20px;
         padding: 22px 26px;
         margin-bottom: 16px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
     .nexora-badge {
         display: inline-block;
@@ -112,10 +114,11 @@ def get_secret(name: str, default: str = "") -> str:
 
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-PRIMARY_MODEL = get_secret("GEMINI_MODEL", "gemini-3.5-flash")
+PRIMARY_MODEL = get_secret("GEMINI_MODEL", "gemini-2.5-flash")
 FALLBACK_MODELS = list(dict.fromkeys([
-    PRIMARY_MODEL if PRIMARY_MODEL.startswith("gemini-3.") else "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
+    PRIMARY_MODEL,
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
 ]))
 
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID")
@@ -264,7 +267,7 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
 # 6. EBAY LIVE COMMERCE ENGINE
 # ============================================================
 def ebay_api_base() -> str:
-    return "https://api.sandbox.ebay.com" if EBAY_ENV == "sandbox" else "https://ebay.com"
+    return "https://ebay.com" if EBAY_ENV == "sandbox" else "https://ebay.com"
 
 
 def get_ebay_access_token() -> str:
@@ -272,6 +275,228 @@ def get_ebay_access_token() -> str:
         raise RuntimeError("EBAY_CLIENT_ID ama EBAY_CLIENT_SECRET kuma jiraan Secrets.")
 
     cached = st.session_state.get("ebay_token_cache")
-    if cached and cached.get("expires_at", 0) > time.time():
-        return cached["access_token"]
+    ---
 
+### 2. QAYBTA 2-AAD (PART 2)
+```python
+# ============================================================
+# 7. GEMINI AI ENGINE (WITH KNOWLEDGE BASE & TICKETING)
+# ============================================================
+def build_product_summary_for_ai(products: list[dict]) -> str:
+    if not products:
+        return "No matching listings returned from eBay."
+    lines = []
+    for idx, p in enumerate(products, 1):
+        lines.append(
+            f"{idx}. {p['title']} | Price: {p['price']} {p['currency']} | "
+            f"Condition: {p['condition']} | Link: {p['url'] or 'None'}"
+        )
+    return "\n".join(lines)
+
+
+def ask_nexora_ai(user_prompt: str, product_context: str = "", ticket_id: str | None = None) -> str:
+    sys_instruction = (
+        f"You are Nexora AI, representing '{st.session_state.company_name}'.\n"
+        f"Institutional Policy: {st.session_state.company_context}\n\n"
+        f"APPROVED KNOWLEDGE BASE:\n{st.session_state.knowledge_base}\n\n"
+        "STRICT ENTERPRISE RULES:\n"
+        "1. Reply ONLY in the exact language the user writes in (Somali ONLY for Somali, English ONLY for English). Never mix languages.\n"
+        "2. Use the APPROVED KNOWLEDGE BASE above to answer questions about company services, Murabaha, fees, and hours accurately.\n"
+        "3. Never fabricate account balances, private customer records, or URLs not in the context.\n"
+        "4. If an Urgent Support Ticket ID is provided below, reassure the customer, share the Ticket ID clearly, and confirm the operations team has been notified."
+    )
+
+    contents = []
+    for msg in st.session_state.messages[-7:-1]:
+        role = "model" if msg["role"] == "assistant" else "user"
+        contents.append(types.Content(role=role, parts=[types.Part.from_text(text=msg["content"])]))
+
+    final_prompt = user_prompt
+    if ticket_id:
+        final_prompt += f"\n\n[SYSTEM ACTION]: An Urgent Operations Ticket has been automatically created with Reference ID: {ticket_id}."
+    if product_context:
+        final_prompt += f"\n\nVerified eBay API Results:\n{product_context}"
+
+    contents.append(types.Content(role="user", parts=[types.Part.from_text(text=final_prompt)]))
+
+    last_error = None
+    for model_name in FALLBACK_MODELS:
+        try:
+            response = st.session_state.gemini_client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=sys_instruction,
+                    temperature=0.25,
+                    max_output_tokens=800,
+                ),
+            )
+            st.session_state.active_model = model_name
+            if response.text and response.text.strip():
+                return response.text.strip()
+        except APIError as err:
+            last_error = err
+            if err.code in (404, 429, 500, 503, 504):
+                continue
+            raise RuntimeError(f"Gemini API Error ({err.code}): {err.message}")
+        except Exception as exc:
+            last_error = exc
+            continue
+
+    raise RuntimeError(f"AI Models busy or unavailable. Details: {last_error}")
+
+
+# ============================================================
+# 8. UI COMPONENTS
+# ============================================================
+def render_product_cards(products: list[dict]) -> None:
+    if not products:
+        return
+    st.markdown("#### 🛍️ Verified eBay Listings")
+    cols = st.columns(min(len(products), 2))
+    for idx, p in enumerate(products):
+        with cols[idx % 2]:
+            with st.container(border=True):
+                c_img, c_info = st.columns([1, 2.2])
+                with c_img:
+                    if p.get("image"):
+                        st.image(p["image"], use_container_width=True)
+                    else:
+                        st.caption("No image")
+                with c_info:
+                    st.markdown(f"**{p['title']}**")
+                    if p.get("price") is not None:
+                        st.write(f"**Price:** {p['price']} {p['currency']}")
+                    st.caption(f"Condition: {p['condition']}")
+                    if p.get("url", "").startswith("https://"):
+                        st.markdown(f"[🔗 Open on eBay]({p['url']})")
+
+
+# ============================================================
+# 9. SIDEBAR & MAIN DASHBOARD
+# ============================================================
+quick_prompt = None
+with st.sidebar:
+    st.markdown("## ✨ Nexora AI")
+    st.caption("ENTERPRISE & BANKING AI SUITE")
+    st.divider()
+
+    st.subheader("⚡ Quick Demos")
+    if st.button("🏦 Shuruudaha Murabaha (KB)", use_container_width=True):
+        quick_prompt = "Iiga warran shuruudaha amaahda Murabaha iyo inta lacag la qaadan karo?"
+    if st.button("🚨 Kaar Lumay (Auto-Ticket)", use_container_width=True):
+        quick_prompt = "Kaarkaygii ATM-ka ayaa Hargeisa igu lumay, fadlan degdeg iiga xidh!"
+    if st.button("📱 iPhone 16 Pro Max (eBay)", use_container_width=True):
+        quick_prompt = "Raadi qiimaha iPhone 16 Pro Max ee eBay"
+
+    st.divider()
+    transcript = "\n\n".join(
+        f"{m['role'].upper()}: {m['content']}" for m in st.session_state.messages
+    )
+    st.download_button(
+        "📥 Export Audit Transcript",
+        data=transcript,
+        file_name=f"nexora_audit_{dt.date.today()}.txt",
+        mime="text/plain",
+        use_container_width=True,
+    )
+
+    if st.button("🗑️ Reset Session", use_container_width=True):
+        st.session_state.messages = [{
+            "role": "assistant",
+            "content": f"Welcome to **{st.session_state.company_name}** ✨\n\nHow can I assist you today?",
+            "products": [],
+        }]
+        st.rerun()
+
+    st.divider()
+    st.caption(f"🏢 **Client:** {st.session_state.company_name}")
+    st.caption("🛡️ **Security:** Active (PII Redaction + Guard)")
+    st.caption(f"☁️ **Database:** {'Connected' if supabase_client else 'Session Memory'}")
+    st.caption(f"🛍️ **eBay Mode:** {EBAY_ENV.upper()}")
+
+
+st.markdown(
+    f"""
+    <div class="nexora-hero">
+      <div class="nexora-badge">● ENTERPRISE GRADE • ZERO-TRUST READY</div>
+      <div class="nexora-title">✨ {st.session_state.company_name}</div>
+      <div class="nexora-subtitle">Autonomous Customer Support • Bilingual AI (Somali & English) • Live eBay Commerce</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+tab_chat, tab_analytics, tab_settings = st.tabs([
+    "💬 AI Assistant & Commerce",
+    "📊 Security, Tickets & Logs",
+    "🏢 Institution Settings & KB",
+])
+
+# -------------------- TAB 1: CHAT --------------------
+with tab_chat:
+    for msg in st.session_state.messages:
+        with st.chat_message(msg["role"], avatar="✨" if msg["role"] == "assistant" else "👤"):
+            st.markdown(msg["content"])
+            if msg.get("products"):
+                render_product_cards(msg["products"])
+
+
+# -------------------- TAB 2: SECURITY, TICKETS & AUDIT LOGS --------------------
+with tab_analytics:
+    st.subheader("📊 Security, Tickets & Interaction Analytics")
+
+    col1, col2, col3, col4 = st.columns(4)
+    total_msgs = len([m for m in st.session_state.messages if m["role"] == "user"])
+    blocked_events = st.session_state.get("security_events", 0)
+    tickets_count = len(st.session_state.get("support_tickets", []))
+    safe_rate = round(((total_msgs - blocked_events) / total_msgs * 100), 1) if total_msgs > 0 else 100.0
+
+    col1.metric("Total Prompts", total_msgs)
+    col2.metric("Urgent Tickets", tickets_count)
+    col3.metric("Blocked Threats", blocked_events)
+    col4.metric("Safety Score", f"{safe_rate}%")
+
+    st.divider()
+    st.markdown("### 🎫 Automated Operations Tickets")
+    if st.session_state.get("support_tickets"):
+        st.dataframe(st.session_state.support_tickets, use_container_width=True)
+    else:
+        st.info("Weli ma jiraan tikidho degdeg ah (Marka macmiilku sheego kaar lumay ama cabasho, halkan ayuu ku soo dhacayaa).")
+
+    st.divider()
+    st.markdown("### 📝 Real-Time Audit Logs")
+    if st.session_state.get("local_logs"):
+        st.dataframe(st.session_state.local_logs, use_container_width=True)
+    else:
+        st.info("Weli wax wada-hadal ah lama diiwaangelin.")
+
+
+# -------------------- TAB 3: INSTITUTION SETTINGS & KNOWLEDGE BASE --------------------
+with tab_settings:
+    st.subheader("🏢 White-Label Institution & Knowledge Base")
+    st.caption("Halkan ka beddel magaca shirkadda iyo xogta rasmiga ah (Murabaha, qiimayaasha, adeegyada) adigoon koodh taaban.")
+
+    uploaded_kb = st.file_uploader("📂 Soo geli faylka xogta shirkadda (.txt ama .md)", type=["txt", "md"])
+    if uploaded_kb is not None:
+        kb_text = uploaded_kb.read().decode("utf-8", errors="ignore")
+        st.session_state.knowledge_base = kb_text
+        st.success("✅ Faylka xogta shirkadda si guul leh ayaa loo geliyay!")
+
+    with st.form("institution_form"):
+        new_name = st.text_input("Organization / Bank Name", value=st.session_state.company_name)
+        new_ctx = st.text_area("AI Behavior & Security Policy", value=st.session_state.company_context, height=100)
+        new_kb = st.text_area("Approved Knowledge Base (Products, Murabaha, Fees, Branches)", value=st.session_state.knowledge_base, height=200)
+        if st.form_submit_button("💾 Save Institution Profile", type="primary", use_container_width=True):
+            st.session_state.company_name = new_name.strip() or "Nexora Enterprise"
+            st.session_state.company_context = new_ctx.strip()
+            st.session_state.knowledge_base = new_kb.strip()
+            st.success("✅ Xogta shirkadda waa la kaydiyay!")
+            st.rerun()
+
+    st.divider()
+    st.markdown("### 📡 Omnichannel Integration Status (WhatsApp & Call Center)")
+    c_wa, c_call = st.columns(2)
+    with c_wa:
+        with st.container(border=True):
+            st.markdown("**💬 

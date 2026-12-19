@@ -514,7 +514,6 @@ tab_chat, tab_analytics, tab_settings = st.tabs([
     "🏢 Institution Settings",
 ])
 
-
 # -------------------- TAB 1: CHAT --------------------
 with tab_chat:
     for msg in st.session_state.messages:
@@ -523,103 +522,92 @@ with tab_chat:
             if msg.get("products"):
                 render_product_cards(msg["products"])
 
-    user_input = st.chat_input(f"Message {st.session_state.company_name} or search eBay...")
-    prompt = quick_prompt or user_input
-
-    if prompt:
-        st.session_state.messages.append({"role": "user", "content": prompt, "products": []})
-        with st.chat_message("user", avatar="👤"):
-            st.markdown(prompt)
-
-        with st.chat_message("assistant", avatar="✨"):
-            products = []
-            threat = detect_security_threat(prompt)
-
-            if threat:
-                st.session_state.security_events += 1
-                answer = (
-                    "🛡️ **Security Notice:** Codsigaaga waxaa joojiyay nidaamka ilaalinta xogta ee Nexora AI. "
-                    "Macluumaadka sirta ah iyo furayaasha nidaamka lama wadaagi karo."
-                )
-                st.warning(answer)
-                save_interaction(prompt, answer, status="Blocked (Security)")
-            else:
-                try:
-                    product_ctx = ""
-                            
-
-                    # 1. Hubi haddii macaamiilku alaab (eBay / Commerce) raadinayo
-                    commerce_keywords = ["buy", "price", "search", "ebay", "shop", "iib", "qiimo", "alaab"]
-                    if any(word in prompt.lower() for word in commerce_keywords):
-                        with st.spinner("Searching products..."):
-                            products = search_ebay_products(prompt)  # Hubi magaca function-kaaga sare
-                            if products:
-                                product_ctx = f"\nAvailable products found: {products}"
-
-                    # 2. Diyaari fariinta u socota AI-ga
-                    with st.spinner("Nexora AI is thinking..."):
-                        full_prompt = (
-                            f"You are the AI assistant for {st.session_state.company_name}. "
-                            f"Answer clearly and helpfully.\nUser query: {prompt}{product_ctx}"
-                        )
-                        answer = generate_ai_response(full_prompt)  # Ku beddel function-kaaga Gemini/OpenAI
-
-                    # 3. Soo bandhig jawaabta iyo kaadhadhka alaabta
-                    st.markdown(answer)
-                    if products:
-                        render_product_cards(products)
-
-                    # 4. Ku kaydi taariikhda sheekada iyo diiwaanka (Audit Logs)
-                    st.session_state.messages.append({
-                        "role": "assistant",
-                        "content": answer,
-                        "products": products
-                    })
-                    save_interaction(prompt, answer, status="Success")
-
-                except Exception as e:
-                    error_msg = f"⚠️ **Cilad farsamo ayaa dhacday:** Fadlan mar kale isku day. (`{str(e)}`)"
-                    st.error(error_msg)
-                    save_interaction(prompt, str(e), status="Error")
-
 
 # -------------------- TAB 2: SECURITY & AUDIT LOGS --------------------
 with tab_analytics:
     st.subheader("📊 Security & Interaction Analytics")
 
-    col1, col2, col3 = st.columns(3)
+    col1, col2, col3, col4 = st.columns(4)
     total_msgs = len([m for m in st.session_state.messages if m["role"] == "user"])
     blocked_events = st.session_state.get("security_events", 0)
+    ebay_count = st.session_state.get("ebay_searches_count", 0)
     safe_rate = round(((total_msgs - blocked_events) / total_msgs * 100), 1) if total_msgs > 0 else 100.0
 
     col1.metric("Total Prompts", total_msgs)
     col2.metric("Blocked Threats", blocked_events)
-    col3.metric("Safety Score", f"{safe_rate}%")
+    col3.metric("eBay Searches", ebay_count)
+    col4.metric("Safety Score", f"{safe_rate}%")
 
     st.divider()
-    st.markdown("### 📝 Recent Audit Logs")
-    if "audit_logs" in st.session_state and st.session_state.audit_logs:
-        st.dataframe(st.session_state.audit_logs, use_container_width=True)
+    st.markdown("### 📝 Real-Time Audit Logs")
+    if st.session_state.get("local_logs"):
+        st.dataframe(st.session_state.local_logs, use_container_width=True)
     else:
         st.info("Weli ma jiraan wax diiwaan ah (No interactions recorded yet).")
 
 
 # -------------------- TAB 3: INSTITUTION SETTINGS --------------------
 with tab_settings:
-    st.subheader("⚙️ Institution & AI Settings")
+    st.subheader("🏢 Institution & AI Policy Settings")
 
-    new_name = st.text_input("Company / Institution Name", value=st.session_state.get("company_name", "Nexora AI"))
-    strict_security = st.toggle("Enable Strict Security Shield", value=True)
-
-    col_save, col_clear = st.columns(2)
-    with col_save:
-        if st.button("💾 Save Settings", use_container_width=True):
-            st.session_state.company_name = new_name
-            st.session_state.strict_security = strict_security
-            st.success("Isbeddelka si guul ah ayaa loo kaydiyay!")
-
-    with col_clear:
-        if st.button("🗑️ Clear Chat History", use_container_width=True):
-            st.session_state.messages = []
+    with st.form("institution_settings_form"):
+        new_name = st.text_input(
+            "Organization / Client Name",
+            value=st.session_state.company_name,
+        )
+        new_context = st.text_area(
+            "Institutional Policy & AI Guardrails",
+            value=st.session_state.company_context,
+            height=150,
+        )
+        submitted = st.form_submit_button("💾 Save Organization Settings", type="primary", use_container_width=True)
+        if submitted:
+            st.session_state.company_name = new_name.strip() or "Nexora Enterprise"
+            st.session_state.company_context = new_context.strip() or DEFAULT_COMPANY_CONTEXT
+            st.success("✅ Isbeddelka shirkadda si guul ah ayaa loo kaydiyay!")
             st.rerun()
-            
+
+
+# -------------------- CHAT INPUT (XAGGA HOOSE KU DHEGAN) --------------------
+user_input = st.chat_input(f"Message {st.session_state.company_name} or search eBay...")
+prompt = quick_prompt or user_input
+
+if prompt:
+    st.session_state.messages.append({"role": "user", "content": prompt, "products": []})
+    threat = detect_security_threat(prompt)
+
+    if threat:
+        st.session_state.security_events += 1
+        answer = (
+            "🛡️ **Security Notice:** Codsigaaga waxaa joojiyay nidaamka ilaalinta xogta ee Nexora AI. "
+            "Macluumaadka sirta ah iyo furayaasha nidaamka lama wadaagi karo."
+        )
+        st.session_state.messages.append({"role": "assistant", "content": answer, "products": []})
+        save_interaction(prompt, answer, status="Blocked (Security)")
+    else:
+        try:
+            products = []
+            product_ctx = ""
+
+            if looks_like_ebay_request(prompt):
+                with st.spinner("🛍️ Searching live eBay listings..."):
+                    products = search_ebay_listings(prompt, limit=4)
+                    product_ctx = build_product_summary_for_ai(products)
+
+            with st.spinner("✨ Nexora AI is thinking..."):
+                answer = ask_nexora_ai(prompt, product_context=product_ctx)
+
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": answer,
+                "products": products,
+            })
+            save_interaction(prompt, answer, status="Resolved")
+
+        except Exception as exc:
+            error_msg = f"⚠️ **Cilad farsamo ayaa dhacday:** Fadlan mar kale isku day. (`{str(exc)}`)"
+            st.session_state.messages.append({"role": "assistant", "content": error_msg, "products": []})
+            save_interaction(prompt, str(exc), status="Error")
+
+    st.rerun()
+    

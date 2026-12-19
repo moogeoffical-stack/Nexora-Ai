@@ -275,7 +275,7 @@ def get_ebay_access_token() -> str:
         raise RuntimeError("EBAY_CLIENT_ID ama EBAY_CLIENT_SECRET kuma jiraan Secrets.")
 
         if cached and cached.get("expires_at", 0) > time.time():
-        return cached["access_token"]
+            return cached["access_token"]
 
     base_url = ebay_api_base()
     credentials = base64.b64encode(

@@ -499,4 +499,58 @@ with tab_settings:
     c_wa, c_call = st.columns(2)
     with c_wa:
         with st.container(border=True):
-            st.markdown("**💬 
+            st.markdown("**WhatsApp Business Cloud API**")
+            st.caption("Webhook Endpoint: Ready for Meta / Twilio Business Number binding.")
+            st.success("Engine Ready for Deployment")
+    with c_call:
+        with st.container(border=True):
+            st.markdown("**Voice Call Center (SIP / Twilio)**")
+            st.caption("Bilingual Somali/English Voice Gateway + Instant Human Agent Handover.")
+            st.success("Engine Ready for Deployment")
+
+# ============================================================
+# 10. CHAT INPUT & EXECUTION PIPELINE
+# ============================================================
+user_input = st.chat_input(f"Message {st.session_state.company_name} or search eBay...")
+prompt = quick_prompt or user_input
+
+if prompt:
+    st.session_state.messages.append({"role": "user", "content": prompt, "products": []})
+    threat = detect_security_threat(prompt)
+
+    if threat:
+        st.session_state.security_events += 1
+        answer = (
+            "**Security Notice:** Codsigaaga waxaa joojiyay nidaamka ilaalinta amniga ee Nexora AI. "
+            "Macluumaadka sirta ah iyo furayaasha nidaamka lama wadaagi karo."
+        )
+        st.session_state.messages.append({"role": "assistant", "content": answer, "products": []})
+        save_interaction(prompt, answer, status="Blocked (Security)")
+    else:
+        try:
+            products = []
+            product_ctx = ""
+            ticket_id = check_and_create_ticket(prompt)
+
+            if looks_like_ebay_request(prompt):
+                with st.spinner("Searching live eBay marketplace..."):
+                    products = search_ebay_listings(prompt, limit=4)
+                    product_ctx = build_product_summary_for_ai(products)
+
+            with st.spinner("Nexora AI is thinking..."):
+                answer = ask_nexora_ai(prompt, product_ctx, ticket_id=ticket_id)
+
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": answer,
+                "products": products,
+            })
+            save_interaction(prompt, answer, status=f"Ticket {ticket_id}" if ticket_id else "Resolved")
+        except Exception as exc:
+            error_msg = f"**Cilad farsamo ayaa dhacday:** {exc}"
+            st.session_state.messages.append({"role": "assistant", "content": error_msg, "products": []})
+            save_interaction(prompt, str(exc), status="Error")
+
+    st.rerun()
+    
+        

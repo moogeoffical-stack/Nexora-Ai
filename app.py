@@ -274,11 +274,123 @@ def get_ebay_access_token() -> str:
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
         raise RuntimeError("EBAY_CLIENT_ID ama EBAY_CLIENT_SECRET kuma jiraan Secrets.")
 
-    cached = st.session_state.get("ebay_token_cache")
-    ---
+        if cached and cached.get("expires_at", 0) > time.time():
+        return cached["access_token"]
 
-### 2. QAYBTA 2-AAD (PART 2)
-```python
+    base_url = ebay_api_base()
+    credentials = base64.b64encode(
+        f"{EBAY_CLIENT_ID}:{EBAY_CLIENT_SECRET}".encode("utf-8")
+    ).decode("ascii")
+
+    response = requests.post(
+        f"{base_url}/identity/v1/oauth2/token",
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Authorization": f"Basic {credentials}",
+        },
+        data={
+            "grant_type": "client_credentials",
+            "scope": "https://ebay.com",
+        },
+        timeout=15,
+    )
+
+    if not response.ok:
+        raise RuntimeError(
+            f"eBay Auth Error ({response.status_code}): Hubi in EBAY_ENV ({EBAY_ENV}) iyo furayaashaada ay is leeyihiin."
+        )
+
+    data = response.json()
+    token = data.get("access_token")
+    if not token:
+        raise RuntimeError("eBay ma soo celin access token.")
+
+    st.session_state.ebay_token_cache = {
+        "access_token": token,
+        "expires_at": time.time() + max(int(data.get("expires_in", 7200)) - 90, 60),
+    }
+    return token
+
+
+def clean_product_query(text: str) -> str:
+    cleaned = re.sub(
+        r"(?i)\b(ebay|find me|find|show me|search for|buy|purchase|with prices|and links|"
+        r"imisa|ayay|siisana|siisaa|la siiyaa|qiimaha|qiime|ii raadi|raadi|ii sheeg|"
+        r"sawirrada|sawir|link-yada|link|waxaan rabaa|sxb|mahadsanid|ka|ku|ee)\b",
+        " ",
+        text,
+    )
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ?!.,")
+    return cleaned if len(cleaned) >= 2 else text.strip()
+
+
+def extract_item_image(item: dict) -> str:
+    img = (item.get("image") or {}).get("imageUrl", "")
+    if img:
+        return img
+    for thumb in item.get("thumbnailImages") or []:
+        if thumb.get("imageUrl"):
+            return thumb["imageUrl"]
+    for extra in item.get("additionalImages") or []:
+        if extra.get("imageUrl"):
+            return extra["imageUrl"]
+    return ""
+
+
+def looks_like_ebay_request(text: str) -> bool:
+    val = text.lower()
+    if "ebay" in val:
+        return True
+    products = (
+        "iphone", "ipad", "macbook", "laptop", "samsung", "playstation",
+        "xbox", "camera", "headphones", "smartphone", "computer", "watch",
+        "alaab", "telefoon",
+    )
+    actions = (
+        "buy", "purchase", "find", "search", "raadi", "ii raadi",
+        "imisa", "qiime", "qiimaha", "price", "cost", "show me", "deals",
+    )
+    return any(p in val for p in products) and any(a in val for a in actions)
+
+
+def search_ebay_listings(raw_query: str, limit: int = 4) -> list[dict[str, Any]]:
+    query = clean_product_query(raw_query)
+    if not query:
+        return []
+
+    token = get_ebay_access_token()
+    base_url = ebay_api_base()
+
+    response = requests.get(
+        f"{base_url}/buy/browse/v1/item_summary/search",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "X-EBAY-C-MARKETPLACE-ID": EBAY_MARKETPLACE,
+            "Accept": "application/json",
+        },
+        params={"q": query[:100], "limit": min(max(int(limit), 1), 10)},
+        timeout=15,
+    )
+
+    if not response.ok:
+        raise RuntimeError(f"eBay Search Error ({response.status_code}): {response.text[:250]}")
+
+    st.session_state.ebay_searches_count += 1
+    items = response.json().get("itemSummaries") or []
+    normalized = []
+
+    for item in items:
+        price = item.get("price") or {}
+        normalized.append({
+            "title": item.get("title") or "Untitled listing",
+            "price": price.get("value"),
+            "currency": price.get("currency") or "USD",
+            "condition": item.get("condition") or "Not specified",
+            "url": item.get("itemWebUrl") or "",
+            "image": extract_item_image(item),
+        })
+    return normalized
+    
 # ============================================================
 # 7. GEMINI AI ENGINE (WITH KNOWLEDGE BASE & TICKETING)
 # ============================================================

@@ -220,7 +220,9 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
         "Query": safe_q[:120],
         "Status": status,
     }
-    st.session_state.local_logs.insert(0, log_item)
+    def ebay_api_base() -> str:
+    return "https://ebay.com" if EBAY_ENV == "sandbox" else "https://ebay.com"
+    
 
     if supabase_client:
         try:
@@ -238,9 +240,8 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
 # 6. EBAY LIVE COMMERCE ENGINE (UNIFIED SANDBOX / PRODUCTION)
 # ============================================================
 def ebay_api_base() -> str:
-    return "https://ebay.com" if EBAY_ENV == "sandbox" else "https://ebay.com"
-
-
+        return "https://api.sandbox.ebay.com" if EBAY_ENV == "sandbox" else "https://api.ebay.com"
+    
 def get_ebay_access_token() -> str:
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
         raise RuntimeError("EBAY_CLIENT_ID ama EBAY_CLIENT_SECRET kuma jiraan Secrets.")
@@ -262,11 +263,12 @@ def get_ebay_access_token() -> str:
         },
         data={
             "grant_type": "client_credentials",
-            # eBay waxay mar walba u baahan tahay production scope xitaa sandbox-ka
-            "scope": "https://ebay.com",
+                        "scope": "https://api.ebay.com/oauth/api_scope",
+            
         },
         timeout=15,
     )
+    
 
     if not response.ok:
         raise RuntimeError(

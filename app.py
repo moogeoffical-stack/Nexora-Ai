@@ -220,9 +220,8 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
         "Query": safe_q[:120],
         "Status": status,
     }
-    def ebay_api_base() -> str:
-    return "https://ebay.com" if EBAY_ENV == "sandbox" else "https://ebay.com"
-    
+        st.session_state.local_logs.insert(0, log_item)
+
 
     if supabase_client:
         try:

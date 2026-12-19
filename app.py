@@ -35,7 +35,6 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    @import url('https://googleapis.com');
     #MainMenu, footer {visibility: hidden;}
     header {background: transparent !important;}
     html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
@@ -131,7 +130,7 @@ if EBAY_ENV not in ("production", "sandbox"):
     EBAY_ENV = "production"
 
 if not GEMINI_API_KEY:
-    st.error("⚠️ GEMINI_API_KEY lama helin. Ku dar Render Environment Variables ama Streamlit Secrets.")
+    st.error("⚠️ GEMINI_API_KEY lama helin. Ku dar Streamlit Secrets.")
     st.stop()
 
 
@@ -147,8 +146,8 @@ DEFAULT_COMPANY_CONTEXT = (
 DEFAULT_KNOWLEDGE_BASE = """
 [APPROVED INSTITUTIONAL KNOWLEDGE BASE]
 - Customer Support Hours: 24/7 Automated AI + Human Escalation (8:00 AM - 10:00 PM EAT).
-- Emergency Card Block: If a customer reports a lost or stolen ATM/Visa card, generate an Urgent Security Ticket immediately and advise them that the security team has been alerted.
-- Murabaha Financing (Sample Policy): Available from $2,000 up to $50,000. Requires valid National ID/Passport, 6 months bank statement, and proof of income or guarantor. Profit rate starts at 6% annually.
+- Emergency Card Block: If a customer reports a lost or stolen ATM/Visa card, share the generated Urgent Security Ticket ID immediately and confirm the security team has been alerted.
+- Murabaha Financing Policy: Available from $2,000 up to $50,000. Requires valid National ID/Passport, 6 months bank statement, and proof of income or guarantor. Profit rate starts at 6% annually.
 - International Remittance Fee: 1.5% for transfers to East Africa (Nairobi, Addis Ababa) and 2.5% for UK/Europe.
 """.strip()
 
@@ -217,7 +216,6 @@ def mask_sensitive_data(text: str) -> str:
 
 
 def check_and_create_ticket(question: str) -> str | None:
-    """Si toos ah u abuura tikidh degdeg ah haddii macmiilku kaar lumiyo ama cabasho qabo."""
     urgent_keywords = (
         "lost my card", "lost my atm", "stolen card", "block my card", "freeze card",
         "iga lumay", "kaarka iga xidh", "xidh kaarka", "la iga xaday", "cabasho",
@@ -230,7 +228,7 @@ def check_and_create_ticket(question: str) -> str | None:
             "Ticket ID": ticket_id,
             "Time (UTC)": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
             "Organization": st.session_state.company_name,
-            "Priority": "🔴 HIGH / URGENT",
+            "Priority": "HIGH / URGENT",
             "Issue": safe_issue,
             "Status": "Open - Assigned to Operations",
         }
@@ -266,9 +264,14 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
 # 6. EBAY LIVE COMMERCE ENGINE
 # ============================================================
 def ebay_api_base() -> str:
-    return "https://api.sandbox.ebay.com" if EBAY_ENV == "sandbox" else "https://api.ebay.com"
+    return "https://api.sandbox.ebay.com" if EBAY_ENV == "sandbox" else "https://ebay.com"
 
 
 def get_ebay_access_token() -> str:
     if not EBAY_CLIENT_ID or not EBAY_CLIENT_SECRET:
-    
+        raise RuntimeError("EBAY_CLIENT_ID ama EBAY_CLIENT_SECRET kuma jiraan Secrets.")
+
+    cached = st.session_state.get("ebay_token_cache")
+    if cached and cached.get("expires_at", 0) > time.time():
+        return cached["access_token"]
+

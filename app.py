@@ -112,10 +112,12 @@ def get_secret(name: str, default: str = "") -> str:
 
 
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY")
-PRIMARY_MODEL = get_secret("GEMINI_MODEL", "gemini-2.5-flash")
+PRIMARY_MODEL = get_secret("GEMINI_MODEL", "gemini-3.5-flash")
 FALLBACK_MODELS = list(dict.fromkeys([
-    PRIMARY_MODEL if PRIMARY_MODEL.startswith("gemini-2.") else "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
+    PRIMARY_MODEL if PRIMARY_MODEL.startswith("gemini-3.") else "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+]))
+
 ]))
 
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID")

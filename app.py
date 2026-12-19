@@ -220,8 +220,9 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
         "Query": safe_q[:120],
         "Status": status,
     }
-        st.session_state.local_logs.insert(0, log_item)
-        if supabase_client:
+    st.session_state.local_logs.insert(0, log_item)
+    
+    if supabase_client:
         try:
             supabase_client.table("nexora_logs").insert({
                 "company_name": st.session_state.company_name,
@@ -231,7 +232,8 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
             log_item["Status"] = f"{status} (Cloud)"
         except Exception as exc:
             st.session_state.last_supabase_error = str(exc)
-
+            
+            
 
 # ============================================================
 # 6. EBAY LIVE COMMERCE ENGINE (UNIFIED SANDBOX / PRODUCTION)

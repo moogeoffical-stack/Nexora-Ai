@@ -221,8 +221,6 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
         "Status": status,
     }
         st.session_state.local_logs.insert(0, log_item)
-
-
     if supabase_client:
         try:
             supabase_client.table("nexora_logs").insert({

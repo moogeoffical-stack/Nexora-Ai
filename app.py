@@ -118,7 +118,8 @@ FALLBACK_MODELS = list(dict.fromkeys([
     "gemini-3.5-flash-lite",
 ]))
 
-]))
+EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID")
+
 
 EBAY_CLIENT_ID = get_secret("EBAY_CLIENT_ID")
 EBAY_CLIENT_SECRET = get_secret("EBAY_CLIENT_SECRET")

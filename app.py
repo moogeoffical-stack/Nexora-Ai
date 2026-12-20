@@ -779,14 +779,21 @@ def ask_nexora_ai(
         "Answer institutional questions only from the approved "
         "Knowledge Base. If information is missing, clearly say "
         "it is not available in the approved information and "
-        "offer official human support. "
+                "offer official human support. "
         "Never invent rates, requirements, opening times, "
         "or policies.\n\n"
 
-                "3. CUSTOMER PROTECTION:\n"
+        "3. CUSTOMER PROTECTION:\n"
         "Never claim that a bank card was blocked, a transaction "
         "reversed, a security team notified, or a human agent "
         "contacted unless a connected system confirms it.\n\n"
+
+        "4. TICKET STATUS:\n"
+        "A ticket ID means only that a ticket record was created "
+        "in this app session. It does not mean the bank was "
+        "notified or that an account/card action occurred.\n\n"
+    )
+
 
 def localized_message(
     somali: str,

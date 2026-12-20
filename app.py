@@ -1405,9 +1405,15 @@ with tab_analytics:
             total_messages,
         )
 
+    
     with col2:
-
         st.metric(
+            "Support Tickets",
+            len(st.session_state.get("support_tickets", [])),
+        )
+        
+
+        
         
 # ============================================================
 # 16. ENTERPRISE ANALYTICS & SUPPORT TICKETS

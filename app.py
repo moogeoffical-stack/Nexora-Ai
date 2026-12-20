@@ -1409,3 +1409,160 @@ with tab_analytics:
 
         st.metric(
         
+# ============================================================
+# 16. ENTERPRISE ANALYTICS & SUPPORT TICKETS
+# ============================================================
+
+with tab_analytics:
+
+    st.subheader("📊 Enterprise Analytics")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.metric(
+            "Total Customer Queries",
+            total_messages,
+        )
+
+    with col2:
+        st.metric(
+            "Support Tickets",
+            len(st.session_state.get("support_tickets", [])),
+        )
+
+    col3, col4 = st.columns(2)
+
+    with col3:
+        st.metric(
+            "eBay Searches",
+            st.session_state.get("ebay_search_count", 0),
+        )
+
+    with col4:
+        st.metric(
+            "Security Events",
+            st.session_state.get("security_events", 0),
+        )
+
+    st.divider()
+
+    st.subheader("🎫 Support Tickets")
+
+    support_tickets = st.session_state.get(
+        "support_tickets", []
+    )
+
+    if support_tickets:
+
+        for index, ticket in enumerate(
+            reversed(support_tickets),
+            start=1,
+        ):
+            with st.expander(
+                f"Ticket #{index} — "
+                f"{ticket.get('status', 'Open')}"
+            ):
+                st.write(
+                    "**Customer:**",
+                    ticket.get("customer", "Unknown")
+                )
+
+                st.write(
+                    "**Issue:**",
+                    ticket.get("issue", "Not provided")
+                )
+
+                st.write(
+                    "**Created:**",
+                    ticket.get("created_at", "Unknown")
+                )
+
+                st.write(
+                    "**Status:**",
+                    ticket.get("status", "Open")
+                )
+
+    else:
+        st.info("No support tickets have been created yet.")
+
+    st.divider()
+
+    st.subheader("📋 Recent Activity")
+
+    logs = st.session_state.get("local_logs", [])
+
+    if logs:
+        for log in reversed(logs[-10:]):
+            st.write(log)
+    else:
+        st.info("No recent activity available.")
+
+# ============================================================
+# 17. COMPANY SETTINGS
+# ============================================================
+
+with tab_settings:
+
+    st.subheader("⚙️ Company Settings")
+
+    st.write("Manage your Nexora Enterprise settings.")
+
+    current_company = st.session_state.get(
+        "company_name", "Nexora Enterprise"
+    )
+
+    company_name_input = st.text_input(
+        "Company Name",
+        value=current_company,
+        key="company_name_setting",
+    )
+
+    if st.button("💾 Save Company Settings"):
+        st.session_state.company_name = company_name_input.strip()
+        st.success("Company name updated for this session.")
+
+    st.divider()
+
+    st.subheader("🌍 Language Support")
+
+    st.write("Supported interface languages:")
+
+    st.write("- Somali")
+    st.write("- English")
+    st.write("- Arabic")
+    st.write("- Multilingual AI responses")
+
+    st.divider()
+
+    st.subheader("🔌 System Integrations")
+
+    st.write(
+        "Gemini API:",
+        "Connected" if client else "Not configured",
+    )
+
+    st.write(
+        "Supabase:",
+        "Connected" if supabase_client else "Not connected",
+    )
+
+    st.write(
+        "eBay Environment:",
+        EBAY_ENV.upper(),
+    )
+
+# ============================================================
+# 18. FOOTER
+# ============================================================
+
+st.divider()
+
+st.caption(
+    "© 2026 Nexora AI | Enterprise Customer Support Platform"
+)
+
+st.caption(
+    "AI-powered customer support • Commerce • Analytics"
+)
+

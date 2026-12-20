@@ -128,7 +128,8 @@ EBAY_ENV = get_secret("EBAY_ENV", "sandbox").lower()
 EBAY_MARKETPLACE = get_secret("EBAY_MARKETPLACE_ID", "EBAY_US")
 
 SUPABASE_URL = get_secret("SUPABASE_URL")
-SUPABASE_KEY = get_secret("SUPABASE_ANON_KEY") or get_secret("SUPABASE_KEY")
+SUPABASE_KEY = get_secret("SUPABASE_SERVICE_ROLE_KEY")
+
 
 if EBAY_ENV not in ("production", "sandbox"):
     EBAY_ENV = "sandbox"

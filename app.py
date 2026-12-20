@@ -1545,7 +1545,7 @@ with tab_settings:
 
     st.write(
         "Gemini API:",
-        "Connected" if gemini_client else "Not configured",
+        "Configured" if GEMINI_API_KEY else "Not configured",
     )
 
     st.write(

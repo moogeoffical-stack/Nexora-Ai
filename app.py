@@ -783,12 +783,10 @@ def ask_nexora_ai(
         "Never invent rates, requirements, opening times, "
         "or policies.\n\n"
 
-        "3. CUSTOMER PROTECTION:\n"
+                "3. CUSTOMER PROTECTION:\n"
         "Never claim that a bank card was blocked, a transaction "
-        "reversed, a security team notified, or a human agent 
-        # ============================================================
-# 11. NEXORA ENTERPRISE INTERFACE
-# ============================================================
+        "reversed, a security team notified, or a human agent "
+        "contacted unless a connected system confirms it.\n\n"
 
 def localized_message(
     somali: str,

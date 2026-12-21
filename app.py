@@ -166,9 +166,9 @@ DEFAULT_KNOWLEDGE_BASE = """
 defaults = {
     "company_name": "Nexora Enterprise",
     "company_context": DEFAULT_COMPANY_CONTEXT,
-    "knowledge_base": DEFAULT_KNOWLEDGE_BASE,
+        "knowledge_base": DEFAULT_KNOWLEDGE_BASE,
     "active_model": PRIMARY_MODEL,
-        "messages": [],
+    "messages": [],
     "local_logs": [],
     "support_tickets": [],
     "security_events": 0,
@@ -334,11 +334,11 @@ def get_ebay_access_token() -> str:
     )
 
     if not response.ok:
-        raise RuntimeError(
+            raise RuntimeError(
             f"eBay Auth Error ({response.status_code}). Hubi in EBAY_ENV "
             "iyo furayaasha Developer Account ay is waafaqaan."
         )
-        
+
     data = response.json()
     token = data.get("access_token")
     if not token:
@@ -497,7 +497,13 @@ def ask_nexora_ai(
     final_prompt = user_prompt
     if ticket_id:
         final_prompt += (
-                history.append(
+            f"\n\n[APP SESSION TICKET CREATED: {ticket_id}. "
+            "This ticket has not been sent to an external bank or operations system.]"
+        )
+    if product_context:
+        final_prompt += f"\n\nVerified eBay API results:\n{product_context}"
+        
+    history.append(
         types.Content(role="user", parts=[types.Part.from_text(text=final_prompt)])
     )
 
@@ -506,16 +512,7 @@ def ask_nexora_ai(
         try:
             response = st.session_state.gemini_client.models.generate_content(
                 model=model_name,
-
-                    history.append(
-        types.Content(role="user", parts=[types.Part.from_text(text=final_prompt)])
-    )
-
-    last_error = None
-    for model_name in FALLBACK_MODELS:
-        try:
-            response = st.session_state.gemini_client.models.generate_content(
-                model=model_name,
+                contents=history,
                 config=types.GenerateContentConfig(
                     system_instruction=sys_instruction,
                     temperature=0.2,
@@ -681,7 +678,7 @@ with tab_analytics:
 
     st.caption(
         "Ogow: tickets-ka iyo tirakoobka halkan ka muuqda waxay ku jiraan session-ka app-ka. "
-                "Support ticket looma dirin shaqaale/bangi, human handoff-na weli lama xirin. "
+        "Support ticket looma dirin shaqaale/bangi, human handoff-na weli lama xirin. "
         "Audit logs waxaa Supabase loo diraa oo keliya haddii connection-ka iyo table-ku shaqeeyaan."
     )
 

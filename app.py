@@ -508,7 +508,11 @@ def ask_nexora_ai(
     )
 
     last_error = None
-        for model_name in FALLBACK_MODELS:
+        def ask_nexora_ai(
+    user_prompt: str,
+    product_context: str = "",
+    ticket_id: str | None = None,
+) -> str:
         try:
             response = st.session_state.gemini_client.models.generate_content(
                 model=model_name,

@@ -497,27 +497,25 @@ def ask_nexora_ai(
     final_prompt = user_prompt
     if ticket_id:
         final_prompt += (
-            f"\n\n[APP SESSION TICKET CREATED: {ticket_id}. "
-            "This ticket has not been sent to an external bank or operations system.]"
-        )
-    if product_context:
-        final_prompt += f"\n\nVerified eBay API results:\n{product_context}"
-
-    history.append(
+                history.append(
         types.Content(role="user", parts=[types.Part.from_text(text=final_prompt)])
     )
 
-        last_error = None
-
-def ask_nexora_ai(
-    user_prompt: str,
-    product_context: str = "",
-    ticket_id: str | None = None,
-) -> str:
+    last_error = None
+    for model_name in FALLBACK_MODELS:
         try:
             response = st.session_state.gemini_client.models.generate_content(
                 model=model_name,
-                contents=history,
+
+                    history.append(
+        types.Content(role="user", parts=[types.Part.from_text(text=final_prompt)])
+    )
+
+    last_error = None
+    for model_name in FALLBACK_MODELS:
+        try:
+            response = st.session_state.gemini_client.models.generate_content(
+                model=model_name,
                 config=types.GenerateContentConfig(
                     system_instruction=sys_instruction,
                     temperature=0.2,

@@ -507,8 +507,9 @@ def ask_nexora_ai(
         types.Content(role="user", parts=[types.Part.from_text(text=final_prompt)])
     )
 
-    last_error = None
-        def ask_nexora_ai(
+        last_error = None
+
+def ask_nexora_ai(
     user_prompt: str,
     product_context: str = "",
     ticket_id: str | None = None,

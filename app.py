@@ -769,7 +769,8 @@ with tab_analytics:
         st.info("Weli wax wada-hadal ah lama diiwaangelin.")
 
     if st.session_state.get("last_supabase_error"):
-        st.warning("Supabase log save error ayaa dhacay. Hubi table-ka iyo RLS policies.")
+        st.warning("Supabase log save error ayaa dhacay. Faahfaahinta farsamo ee qaladka:")
+        st.code(str(st.session_state.last_supabase_error)[:700])
     if st.session_state.get("last_support_error"):
         st.warning("Support webhook error: " + st.session_state.last_support_error)
 

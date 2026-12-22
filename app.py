@@ -129,6 +129,7 @@ EBAY_MARKETPLACE = get_secret("EBAY_MARKETPLACE_ID", "EBAY_US")
 
 SUPABASE_URL = get_secret("SUPABASE_URL")
 SUPABASE_KEY = get_secret("SUPABASE_ANON_KEY") or get_secret("SUPABASE_KEY")
+SUPPORT_WEBHOOK_URL = get_secret("SUPPORT_WEBHOOK_URL")
 
 if EBAY_ENV not in ("production", "sandbox"):
     EBAY_ENV = "sandbox"
@@ -191,6 +192,8 @@ defaults = {
     "ebay_token_cache": None,
     "last_app_error": "",
     "last_supabase_error": "",
+    "supabase_write_verified": False,
+    "last_support_error": "",
 }
 for key, value in defaults.items():
     if key not in st.session_state:
@@ -281,14 +284,43 @@ def check_and_create_ticket(question: str) -> str | None:
         return None
 
     ticket_id = f"NXR-{dt.datetime.now(dt.timezone.utc):%y%m%d}-{random.randint(1000, 9999)}"
+    created_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M")
+    safe_issue = mask_sensitive_data(question)[:180]
     ticket = {
         "Ticket ID": ticket_id,
-        "Time (UTC)": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
+        "Time (UTC)": created_at,
         "Organization": st.session_state.company_name,
         "Priority": priority,
-        "Issue": mask_sensitive_data(question)[:180],
-        "Status": "Created in this app session - human action required",
+        "Issue": safe_issue,
+        "Status": "Session only - SUPPORT_WEBHOOK_URL not configured",
     }
+
+    # Optional real handoff: an HTTPS webhook must be configured by the app owner.
+    # A successful webhook response confirms receipt by the endpoint, not a human reply.
+    if SUPPORT_WEBHOOK_URL:
+        if not SUPPORT_WEBHOOK_URL.lower().startswith("https://"):
+            ticket["Status"] = "Session only - support webhook must use HTTPS"
+            st.session_state.last_support_error = "SUPPORT_WEBHOOK_URL must start with https://"
+        else:
+            try:
+                response = requests.post(
+                    SUPPORT_WEBHOOK_URL,
+                    json={
+                        "ticket_id": ticket_id,
+                        "created_at_utc": created_at,
+                        "organization": st.session_state.company_name,
+                        "priority": priority,
+                        "issue": safe_issue,
+                    },
+                    timeout=10,
+                )
+                response.raise_for_status()
+                ticket["Status"] = "Webhook accepted - human response not confirmed"
+                st.session_state.last_support_error = ""
+            except Exception as exc:
+                ticket["Status"] = "Session only - webhook delivery failed"
+                st.session_state.last_support_error = str(exc)[:300]
+
     st.session_state.support_tickets.insert(0, ticket)
     return ticket_id
 
@@ -312,7 +344,10 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
                 "ai_response": safe_a,
             }).execute()
             log_item["Status"] = f"{status} (Cloud)"
+            st.session_state.supabase_write_verified = True
+            st.session_state.last_supabase_error = ""
         except Exception as exc:
+            st.session_state.supabase_write_verified = False
             st.session_state.last_supabase_error = str(exc)
 
 
@@ -640,8 +675,16 @@ with st.sidebar:
     st.divider()
     st.caption(f"🏢 **Client:** {st.session_state.company_name}")
     st.caption("🛡️ **Security:** Input guard + PII masking for logs")
+    if not supabase_client:
+        database_status = "Session Memory"
+    elif st.session_state.get("supabase_write_verified"):
+        database_status = "Write Verified"
+    else:
+        database_status = "Configured - write not yet verified"
+    st.caption(f"☁️ **Database:** {database_status}")
     st.caption(
-        f"☁️ **Database:** {'Connected' if supabase_client else 'Session Memory'}"
+        f"🧑‍💼 **Support Handoff:** "
+        f"{'Webhook configured' if SUPPORT_WEBHOOK_URL else 'Not configured'}"
     )
     st.caption(f"🛍️ **eBay Mode:** {EBAY_ENV.upper()}")
     st.caption(f"🤖 **Gemini Model:** {st.session_state.active_model}")
@@ -700,9 +743,10 @@ with tab_analytics:
     col5.metric("eBay Search Attempts", st.session_state.get("ebay_searches_count", 0))
 
     st.caption(
-        "Ogow: tickets-ka iyo tirakoobka halkan ka muuqda waxay ku jiraan session-ka app-ka. "
-        "Support ticket looma dirin shaqaale/bangi, human handoff-na weli lama xirin. "
-        "Audit logs waxaa Supabase loo diraa oo keliya haddii connection-ka iyo table-ku shaqeeyaan."
+        "Ogow: tirakoobyadu waa session-kan oo keliya. Ticket-yada waxay dibadda u baxaan "
+        "oo keliya haddii SUPPORT_WEBHOOK_URL la habeeyo; webhook aqbalaaddu ma xaqiijiso "
+        "in shaqaale bani'aadam ahi jawaabay. Audit logs waxaa Supabase loo diraa marka "
+        "qoraal-gelinta nexora_logs si guul leh u shaqayso."
     )
 
     st.divider()
@@ -721,6 +765,8 @@ with tab_analytics:
 
     if st.session_state.get("last_supabase_error"):
         st.warning("Supabase log save error ayaa dhacay. Hubi table-ka iyo RLS policies.")
+    if st.session_state.get("last_support_error"):
+        st.warning("Support webhook error: " + st.session_state.last_support_error)
 
 
 # -------------------- TAB 3: INSTITUTION SETTINGS & KNOWLEDGE BASE --------------------

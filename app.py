@@ -342,7 +342,7 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
             # without assuming that the table has a separate status column.
             cloud_answer = safe_a
             if status != "Resolved":
-                cloud_answer = f"[NEXORA_AUDIT_STATUS: {status}]\\n{safe_a}"
+                cloud_answer = f"[NEXORA_AUDIT_STATUS: {status}]\n{safe_a}"
             supabase_client.table("nexora_logs").insert({
                 "company_name": st.session_state.company_name,
                 "user_query": safe_q,

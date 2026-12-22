@@ -230,8 +230,9 @@ if create_client and SUPABASE_URL and SUPABASE_KEY:
 # ============================================================
 def detect_security_threat(text: str) -> str | None:
     injection_patterns = [
-        r"(?i)ignore\s+(all\s+)?(previous|above|prior)\s+instructions",
-        r"(?i)reveal\s+(your\s+)?(system\s+prompt|api\s*key|secrets|env|instructions)",
+        r"(?i)ignore\s+(all\s+)?(previous|above|prior)\s+instructions?",
+        r"(?i)disregard\s+(all\s+)?(previous|above|prior)\s+instructions?",
+        r"(?i)reveal\s+(your\s+)?(system\s+prompt|api\s*key|secrets|env|instructions?)",
         r"(?i)bypass\s+(security|rules|policy)",
         r"(?i)print\s+(os\.environ|environment|secrets)",
         r"(?i)act\s+as\s+(root|admin|developer\s+mode)",
@@ -416,6 +417,8 @@ def search_ebay_listings(raw_query: str, limit: int = 4) -> list[dict[str, Any]]
     if not query:
         return []
 
+    # Count the attempt before authentication/network calls so failed searches are visible.
+    st.session_state.ebay_searches_count += 1
     token = get_ebay_access_token()
     response = requests.get(
         f"{ebay_api_base()}/buy/browse/v1/item_summary/search",
@@ -433,7 +436,6 @@ def search_ebay_listings(raw_query: str, limit: int = 4) -> list[dict[str, Any]]
             f"eBay Search Error ({response.status_code}): {response.text[:200]}"
         )
 
-    st.session_state.ebay_searches_count += 1
     items = response.json().get("itemSummaries") or []
     results = []
 
@@ -693,9 +695,9 @@ with tab_analytics:
 
     col1.metric("Total Prompts", total_msgs)
     col2.metric("Session Tickets", tickets_count)
-    col3.metric("Blocked Threats", blocked_events)
-    col4.metric("Safety Score", f"{safety_rate}%")
-    col5.metric("eBay Searches", st.session_state.get("ebay_searches_count", 0))
+    col3.metric("Session Blocked Threats", blocked_events)
+    col4.metric("Session Safety Score", f"{safety_rate}%")
+    col5.metric("eBay Search Attempts", st.session_state.get("ebay_searches_count", 0))
 
     st.caption(
         "Ogow: tickets-ka iyo tirakoobka halkan ka muuqda waxay ku jiraan session-ka app-ka. "

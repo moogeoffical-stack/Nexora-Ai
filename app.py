@@ -157,6 +157,21 @@ DEFAULT_KNOWLEDGE_BASE = """
 - Murabaha Financing Policy: Available from $2,000 up to $50,000.
   Requires valid National ID/Passport, 6 months bank statement, and proof of income or guarantor.
   Profit rate starts at 6% annually. Final approval and terms require the institution.
+- International Remittance: No approved transfer fees, rates, or destination-specific charges are configured.
+  Do not quote a fee or estimate. Direct the customer to the institution's official support team.
+- Business Account Opening: No approved requirements or processing time are configured here.
+  Do not invent them; direct the customer to the institution's official support team.
+""".strip()
+
+LEGACY_KNOWLEDGE_BASE_WITH_UNVERIFIED_FEES = """
+[APPROVED INSTITUTIONAL KNOWLEDGE BASE]
+- Customer Support: Automated AI support is available through this app. Human escalation is NOT connected yet; support tickets are recorded in the current app session only.
+- Emergency Card Support: For lost or stolen ATM/Visa cards, create a support ticket when possible.
+  A ticket is not proof that a card has been blocked or that a bank team has been notified.
+  The customer must contact the bank's official emergency channel to block the card.
+- Murabaha Financing Policy: Available from $2,000 up to $50,000.
+  Requires valid National ID/Passport, 6 months bank statement, and proof of income or guarantor.
+  Profit rate starts at 6% annually. Final approval and terms require the institution.
 - International Remittance Fee: 1.5% for transfers to East Africa (Nairobi, Addis Ababa)
   and 2.5% for UK/Europe.
 - Business Account Opening: No approved requirements or processing time are configured here.
@@ -180,6 +195,10 @@ defaults = {
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
+
+# Migrate only the exact old built-in KB. Preserve any custom customer KB.
+if st.session_state.knowledge_base.strip() == LEGACY_KNOWLEDGE_BASE_WITH_UNVERIFIED_FEES.strip():
+    st.session_state.knowledge_base = DEFAULT_KNOWLEDGE_BASE
 
 if not st.session_state.messages:
     st.session_state.messages = [{
@@ -460,9 +479,11 @@ def ask_nexora_ai(
         "1. Reply in the language used in the user's latest message. The user may switch "
         "between Somali, English, Arabic, or another language at any time. Do not claim "
         "that language switching is unsupported.\n"
-        "2. Answer institutional questions only from the approved Knowledge Base. If a "
+        "2. Answer institutional questions only from the CURRENT approved Knowledge Base. If a "
         "fact is missing, say it is not available in the approved information and offer "
-        "human support. Never invent rates, requirements, opening times, or policies.\n"
+        "human support. Never invent rates, requirements, opening times, or policies. "
+        "Conversation history and earlier assistant answers are not policy sources. "
+        "Never repeat the old unverified remittance fees of 1.5% or 2.5%.\n"
         "3. Never claim that a bank card was blocked, a transaction reversed, a security "
         "team notified, or a human agent contacted unless a connected system confirms it.\n"
         "4. A ticket ID means only that a ticket record was created in this app session. "

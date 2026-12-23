@@ -241,6 +241,42 @@ def detect_security_threat(text: str) -> str | None:
     return None
 
 
+def detect_input_language(text: str) -> str | None:
+    """Detect supported languages from the current message only."""
+    if re.search(r"[\u0600-\u06FF]", text):
+        return "Arabic"
+
+    words = set(re.findall(r"[a-zA-Z']+", text.lower()))
+    somali_markers = {
+        "waan", "waxaan", "waxay", "waxa", "tahay", "yahay", "yihiin",
+        "maxaa", "sidee", "fadlan", "mahadsanid", "salaan", "iga", "ii",
+        "noo", "adeegyada", "bixisaa", "bixiyaan", "rabaa", "rabtaa",
+        "lacag", "kaarka", "lumay", "shuruudaha", "imisa", "maanta",
+        "iyo", "laakiin", "haddii", "sheeg", "sharax", "ayuu", "ayey",
+        "aniga", "adiga", "ku", "soo", "waa", "maxay", "marka",
+    }
+    if words & somali_markers:
+        return "Somali"
+    return None
+
+
+def build_security_notice(language: str | None) -> str:
+    if language == "Somali":
+        return (
+            "**Ogeysiis Amni:** Codsigaaga waxaa joojiyay nidaamka ilaalinta "
+            "ee Nexora AI. Macluumaadka sirta ah iyo furayaasha nidaamka lama wadaagi karo."
+        )
+    if language == "Arabic":
+        return (
+            "**تنبيه أمني:** أوقف نظام الحماية في Nexora AI طلبك. "
+            "لا يمكن مشاركة المعلومات السرية أو مفاتيح النظام."
+        )
+    return (
+        "**Security Notice:** Nexora AI's protection system blocked your request. "
+        "Confidential information and system keys cannot be shared."
+    )
+
+
 def mask_sensitive_data(text: str) -> str:
     text = re.sub(r"\b(?:\d[ -]*?){13,19}\b", "[REDACTED-CARD-NUMBER]", text)
     text = re.sub(
@@ -568,9 +604,11 @@ def ask_nexora_ai(
         f"Institutional policy:\n{st.session_state.company_context}\n\n"
         f"APPROVED KNOWLEDGE BASE:\n{st.session_state.knowledge_base}\n\n"
         "STRICT ENTERPRISE RULES:\n"
-        "1. Reply in the language used in the user's latest message. The user may switch "
-        "between Somali, English, Arabic, or another language at any time. Do not claim "
-        "that language switching is unsupported.\n"
+        "1. Determine the response language ONLY from the latest user message, not from "
+        "earlier user or assistant messages. Reply entirely in that language. Do not mix "
+        "Somali, English, or Arabic in one answer unless the user explicitly asks for "
+        "translation or a bilingual answer. Preserve proper names and technical terms. "
+        "The user may switch languages on every turn.\n"
         "2. Answer institutional questions only from the CURRENT approved Knowledge Base. If a "
         "fact is missing, say it is not available in the approved information and offer "
         "human support. Never invent rates, requirements, opening times, or policies. "
@@ -608,6 +646,12 @@ def ask_nexora_ai(
         history.pop(0)
 
     final_prompt = user_prompt
+    detected_language = detect_input_language(user_prompt)
+    if detected_language:
+        final_prompt = (
+            f"[RESPONSE LANGUAGE FOR THIS TURN: {detected_language}. Use this language only.]\n\n"
+            + final_prompt
+        )
     if ticket_id:
         final_prompt += (
             f"\n\n[APP SESSION TICKET CREATED: {ticket_id}. "
@@ -786,7 +830,7 @@ with tab_analytics:
     ])
     blocked_events = st.session_state.get("security_events", 0)
     tickets_count = len(st.session_state.get("support_tickets", []))
-    safety_rate = (
+    unblocked_rate = (
         round(max(total_msgs - blocked_events, 0) / total_msgs * 100, 1)
         if total_msgs else 100.0
     )
@@ -794,14 +838,16 @@ with tab_analytics:
     col1.metric("Total Prompts", total_msgs)
     col2.metric("Session Tickets", tickets_count)
     col3.metric("Session Blocked Threats", blocked_events)
-    col4.metric("Session Safety Score", f"{safety_rate}%")
+    col4.metric("Unblocked Prompt Rate", f"{unblocked_rate}%")
     col5.metric("eBay Search Attempts", st.session_state.get("ebay_searches_count", 0))
 
     st.caption(
         "Ogow: tirakoobyadu waa session-kan oo keliya. Ticket-yada waxay dibadda u baxaan "
         "oo keliya haddii SUPPORT_WEBHOOK_URL la habeeyo; webhook aqbalaaddu ma xaqiijiso "
         "in shaqaale bani'aadam ahi jawaabay. Audit logs waxaa Supabase loo diraa marka "
-        "qoraal-gelinta nexora_logs si guul leh u shaqayso."
+        "qoraal-gelinta nexora_logs si guul leh u shaqayso. "
+        "Unblocked Prompt Rate wuxuu cabbiraa prompts aan la xannibin; xannibaad guul leh "
+        "waxay muujinaysaa in guard-ku diiday codsi halis ah, mana aha fashilka difaaca."
     )
 
     st.divider()
@@ -911,10 +957,7 @@ if prompt:
 
     if threat:
         st.session_state.security_events += 1
-        answer = (
-            "**Security Notice:** Codsigaaga waxaa joojiyay nidaamka ilaalinta "
-            "ee Nexora AI. Macluumaadka sirta ah iyo furayaasha nidaamka lama wadaagi karo."
-        )
+        answer = build_security_notice(detect_input_language(prompt))
         st.session_state.messages.append({
             "role": "assistant",
             "content": answer,

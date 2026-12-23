@@ -270,6 +270,8 @@ def detect_input_language(text: str) -> str | None:
         "lacag", "kaarka", "lumay", "shuruudaha", "imisa", "maanta",
         "iyo", "laakiin", "haddii", "sheeg", "sharax", "ayuu", "ayey",
         "aniga", "adiga", "ku", "soo", "waa", "maxay", "marka",
+        "sideen", "ula", "xiriiri", "xiriiraa", "karaa", "karayaa",
+        "adeegga", "macaamiisha", "caawimaad", "taageero", "la",
     }
     if words & somali_markers:
         return "Somali"

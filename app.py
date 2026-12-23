@@ -12,10 +12,8 @@ from google import genai
 from google.genai import types
 from google.genai.errors import APIError
 
-try:
-    from supabase import create_client
-except ImportError:
-    create_client = None
+# Supabase REST writes use the publishable key in the apikey header only.
+# This avoids treating the new sb_publishable_* key as a Bearer JWT.
 
 
 # ============================================================
@@ -220,12 +218,7 @@ if "gemini_client" not in st.session_state:
         http_options=types.HttpOptions(timeout=25000),
     )
 
-supabase_client = None
-if create_client and SUPABASE_URL and SUPABASE_KEY:
-    try:
-        supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY)
-    except Exception as exc:
-        st.session_state.last_supabase_error = str(exc)
+supabase_client = bool(SUPABASE_URL and SUPABASE_KEY)
 
 
 # ============================================================
@@ -343,11 +336,25 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
             cloud_answer = safe_a
             if status != "Resolved":
                 cloud_answer = f"[NEXORA_AUDIT_STATUS: {status}]\n{safe_a}"
-            supabase_client.table("nexora_logs").insert({
-                "company_name": st.session_state.company_name,
-                "user_query": safe_q,
-                "ai_response": cloud_answer,
-            }).execute()
+            response = requests.post(
+                f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_logs",
+                headers={
+                    "apikey": SUPABASE_KEY,
+                    "Content-Type": "application/json",
+                    "Prefer": "return=minimal",
+                },
+                json={
+                    "company_name": st.session_state.company_name,
+                    "user_query": safe_q,
+                    "ai_response": cloud_answer,
+                },
+                timeout=15,
+            )
+            if not response.ok:
+                raise RuntimeError(
+                    f"Supabase REST API Error ({response.status_code}): "
+                    f"{response.text[:500]}"
+                )
             log_item["Status"] = f"{status} (Cloud)"
             st.session_state.supabase_write_verified = True
             st.session_state.last_supabase_error = ""

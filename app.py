@@ -155,6 +155,20 @@ DEFAULT_KNOWLEDGE_BASE = """
 - Emergency Card Support: For lost or stolen ATM/Visa cards, create a support ticket when possible.
   A ticket is not proof that a card has been blocked or that a bank team has been notified.
   The customer must contact the bank's official emergency channel to block the card.
+- Murabaha Financing: No institution-approved financing amounts, eligibility requirements, profit rates, or processing times are configured.
+  Do not quote figures or requirements. Use only current written policy supplied and approved by the institution.
+- International Remittance: No approved transfer fees, rates, or destination-specific charges are configured.
+  Do not quote a fee or estimate. Direct the customer to the institution's official support team.
+- Business Account Opening: No approved requirements or processing time are configured here.
+  Do not invent them; direct the customer to the institution's official support team.
+""".strip()
+
+LEGACY_KNOWLEDGE_BASE_WITH_UNVERIFIED_MURABAHA = """
+[APPROVED INSTITUTIONAL KNOWLEDGE BASE]
+- Customer Support: Automated AI support is available through this app. Human escalation is NOT connected yet; support tickets are recorded in the current app session only.
+- Emergency Card Support: For lost or stolen ATM/Visa cards, create a support ticket when possible.
+  A ticket is not proof that a card has been blocked or that a bank team has been notified.
+  The customer must contact the bank's official emergency channel to block the card.
 - Murabaha Financing Policy: Available from $2,000 up to $50,000.
   Requires valid National ID/Passport, 6 months bank statement, and proof of income or guarantor.
   Profit rate starts at 6% annually. Final approval and terms require the institution.
@@ -170,9 +184,8 @@ LEGACY_KNOWLEDGE_BASE_WITH_UNVERIFIED_FEES = """
 - Emergency Card Support: For lost or stolen ATM/Visa cards, create a support ticket when possible.
   A ticket is not proof that a card has been blocked or that a bank team has been notified.
   The customer must contact the bank's official emergency channel to block the card.
-- Murabaha Financing Policy: Available from $2,000 up to $50,000.
-  Requires valid National ID/Passport, 6 months bank statement, and proof of income or guarantor.
-  Profit rate starts at 6% annually. Final approval and terms require the institution.
+- Murabaha Financing: No institution-approved financing amounts, eligibility requirements, profit rates, or processing times are configured.
+  Do not quote figures or requirements. Use only current written policy supplied and approved by the institution.
 - International Remittance Fee: 1.5% for transfers to East Africa (Nairobi, Addis Ababa)
   and 2.5% for UK/Europe.
 - Business Account Opening: No approved requirements or processing time are configured here.
@@ -200,7 +213,10 @@ for key, value in defaults.items():
         st.session_state[key] = value
 
 # Migrate only the exact old built-in KB. Preserve any custom customer KB.
-if st.session_state.knowledge_base.strip() == LEGACY_KNOWLEDGE_BASE_WITH_UNVERIFIED_FEES.strip():
+if st.session_state.knowledge_base.strip() in {
+    LEGACY_KNOWLEDGE_BASE_WITH_UNVERIFIED_FEES.strip(),
+    LEGACY_KNOWLEDGE_BASE_WITH_UNVERIFIED_MURABAHA.strip(),
+}:
     st.session_state.knowledge_base = DEFAULT_KNOWLEDGE_BASE
 
 if not st.session_state.messages:
@@ -257,7 +273,7 @@ def detect_input_language(text: str) -> str | None:
     }
     if words & somali_markers:
         return "Somali"
-    return None
+    return "English"
 
 
 def build_security_notice(language: str | None) -> str:
@@ -297,6 +313,8 @@ def classify_support_issue(question: str) -> tuple[bool, str]:
         "unauthorised transaction", "unknown transaction", "fraud",
         "lacag aanan bixin", "lacag la iga jaray", "lacag iga luntay",
         "lacag aanan dirin", "cabasho", "complaint",
+        "بطاقتي مفقودة", "فقدت بطاقتي", "سرقت بطاقتي", "أوقف البطاقة",
+        "عملية غير مصرح بها", "خصم غير معروف", "احتيال",
     )
     human_terms = (
         "human agent", "speak to a human", "talk to a person",
@@ -631,7 +649,18 @@ def ask_nexora_ai(
         "block the card and report the transaction. Do not ask for PIN, password, or full card number.\n"
         "6. Do not claim support for 100,000 users, specific uptime, encryption, API "
         "integrations, or compliance certifications unless verified in the provided context.\n"
-        "7. Keep answers clear, helpful, concise, and professional."
+        "7. Keep answers clear, helpful, concise, and professional.\n"
+        "8. Somali writing must be natural, grammatically correct, and simple. Prefer "
+        "'Salaan!' for a neutral greeting. Use these natural forms when relevant: "
+        "'Taageerada otomaatiga ah ee AI waxaa laga heli karaa barnaamijkan.'; "
+        "'Tigidhada taageerada waxaa lagu kaydiyaa kulankan app-ka oo keliya.'; "
+        "'Xogta la ansixiyay kuma jirto faahfaahintan.'; "
+        "'Fadlan la xiriir kanaalka rasmiga ah ee hay'adda.'; "
+        "'Haddii aad su'aalo kale qabto, ii soo sheeg.' Avoid awkward literal "
+        "translations and spelling errors.\n"
+        "9. Do not present Murabaha amounts, eligibility documents, profit rates, "
+        "or processing times unless they appear in the current approved Knowledge Base. "
+        "If missing, say they are not configured in the approved information."
     )
 
     history = []

@@ -607,13 +607,21 @@ def ask_nexora_ai(
         "1. Determine the response language ONLY from the latest user message, not from "
         "earlier user or assistant messages. Reply entirely in that language. Do not mix "
         "Somali, English, or Arabic in one answer unless the user explicitly asks for "
-        "translation or a bilingual answer. Preserve proper names and technical terms. "
-        "The user may switch languages on every turn.\n"
+        "translation or a bilingual answer. In Somali or Arabic, do not add English "
+        "translations in brackets after ordinary service names. Keep official product names, "
+        "organization names, and necessary technical terms only when needed. The user may "
+        "switch languages on every turn.\\n"
         "2. Answer institutional questions only from the CURRENT approved Knowledge Base. If a "
-        "fact is missing, say it is not available in the approved information and offer "
-        "human support. Never invent rates, requirements, opening times, or policies. "
-        "Conversation history and earlier assistant answers are not policy sources. "
-        "Never repeat the old unverified remittance fees of 1.5% or 2.5%.\n"
+        "fact is missing, clearly say that the approved information does not contain it. "
+        "Do not imply that an unconfigured service has verified details. For international "
+        "remittance, state that approved fees, exchange rates, and destination charges are "
+        "not configured; do not quote or estimate them. For business account opening, state "
+        "that approved requirements and processing times are not configured. Direct customers "
+        "to the institution's official support channel without inventing contact details. "
+        "Do not promise human support or escalation unless it is actually connected. "
+        "Never invent rates, requirements, opening times, or policies. Conversation history "
+        "and earlier assistant answers are not policy sources. Never repeat the old unverified "
+        "remittance fees of 1.5% or 2.5%.\\n"
         "3. Never claim that a bank card was blocked, a transaction reversed, a security "
         "team notified, or a human agent contacted unless a connected system confirms it.\n"
         "4. A ticket ID means only that a ticket record was created in this app session. "
@@ -794,7 +802,7 @@ st.markdown(
     <div class="nexora-hero">
       <div class="nexora-badge">● ENTERPRISE GRADE • DEPLOYMENT INTEGRATION REQUIRED</div>
       <div class="nexora-title">✨ {st.session_state.company_name}</div>
-      <div class="nexora-subtitle">Autonomous Customer Support • Multilingual AI • eBay Commerce</div>
+      <div class="nexora-subtitle">AI Customer Support • Multilingual Assistance • Optional eBay Demo</div>
     </div>
     """,
     unsafe_allow_html=True,

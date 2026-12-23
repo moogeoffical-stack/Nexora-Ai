@@ -127,6 +127,8 @@ EBAY_MARKETPLACE = get_secret("EBAY_MARKETPLACE_ID", "EBAY_US")
 
 SUPABASE_URL = get_secret("SUPABASE_URL")
 SUPABASE_KEY = get_secret("SUPABASE_ANON_KEY") or get_secret("SUPABASE_KEY")
+# Read audit history only with a server-side secret key; never expose it in the UI.
+SUPABASE_READ_KEY = get_secret("SUPABASE_SECRET_KEY") or get_secret("SUPABASE_SERVICE_ROLE_KEY")
 SUPPORT_WEBHOOK_URL = get_secret("SUPPORT_WEBHOOK_URL")
 
 if EBAY_ENV not in ("production", "sandbox"):
@@ -361,6 +363,47 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
         except Exception as exc:
             st.session_state.supabase_write_verified = False
             st.session_state.last_supabase_error = str(exc)
+
+
+def load_cloud_audit_logs(limit: int = 100) -> tuple[list[dict[str, Any]] | None, str]:
+    """Load audit history with a server-side Supabase secret key.
+
+    Do not use the publishable/anon key for unrestricted log reads: that would
+    require a public SELECT policy and could expose customer/business records.
+    """
+    if not SUPABASE_URL:
+        return None, "Supabase URL lama habin."
+    if not SUPABASE_READ_KEY:
+        return None, (
+            "Cloud Audit Logs akhriskoodu weli lama habayn. Ku dar "
+            "SUPABASE_SECRET_KEY gudaha Streamlit Secrets. Furahaas ha ku qorin "
+            "app.py, GitHub, ama halkan chat-ka."
+        )
+    try:
+        response = requests.get(
+            f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_logs",
+            headers={
+                "apikey": SUPABASE_READ_KEY,
+                "Accept": "application/json",
+            },
+            params={
+                "select": "id,company_name,user_query,ai_response,created_at",
+                "order": "created_at.desc",
+                "limit": str(min(max(int(limit), 1), 200)),
+            },
+            timeout=15,
+        )
+        if not response.ok:
+            raise RuntimeError(
+                f"Supabase REST API Error ({response.status_code}): "
+                f"{response.text[:350]}"
+            )
+        rows = response.json()
+        if not isinstance(rows, list):
+            raise RuntimeError("Supabase wuxuu soo celiyay xog aan la filayn.")
+        return rows, ""
+    except Exception as exc:
+        return None, str(exc)[:500]
 
 
 # ============================================================
@@ -770,10 +813,19 @@ with tab_analytics:
 
     st.divider()
     st.markdown("### 📝 Audit Logs")
-    if st.session_state.get("local_logs"):
-        st.dataframe(st.session_state.local_logs, use_container_width=True)
+    st.caption("Cloud history: Supabase records (up to 100 latest entries).")
+
+    cloud_logs, cloud_logs_error = load_cloud_audit_logs(limit=100)
+    if cloud_logs is not None:
+        if cloud_logs:
+            st.dataframe(cloud_logs, use_container_width=True, hide_index=True)
+        else:
+            st.info("Supabase waa la akhriyey, laakiin weli wax audit logs ah ma jiraan.")
     else:
-        st.info("Weli wax wada-hadal ah lama diiwaangelin.")
+        st.info(cloud_logs_error)
+        if st.session_state.get("local_logs"):
+            st.markdown("**Session-only logs (temporary):**")
+            st.dataframe(st.session_state.local_logs, use_container_width=True)
 
     if st.session_state.get("last_supabase_error"):
         st.warning("Supabase log save error ayaa dhacay. Faahfaahinta farsamo ee qaladka:")

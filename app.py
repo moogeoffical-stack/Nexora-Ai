@@ -660,7 +660,11 @@ def ask_nexora_ai(
         "translations and spelling errors.\n"
         "9. Do not present Murabaha amounts, eligibility documents, profit rates, "
         "or processing times unless they appear in the current approved Knowledge Base. "
-        "If missing, say they are not configured in the approved information."
+        "If missing, say they are not configured in the approved information.\n"
+        "10. If asked for an account balance or private account/transaction status, explain "
+        "that this app is not connected to live banking records and cannot verify it. "
+        "Direct the customer to the bank's official mobile app or support channel. Never "
+        "guess, simulate, or disclose account-specific information."
     )
 
     history = []

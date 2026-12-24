@@ -344,7 +344,6 @@ def save_ticket_to_cloud(ticket: dict[str, str]) -> tuple[bool, str]:
     try:
         response = requests.post(
             f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
-            params={"on_conflict": "ticket_id"},
             headers={
                 "apikey": SUPABASE_KEY,
                 "Content-Type": "application/json",

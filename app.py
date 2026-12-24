@@ -515,11 +515,14 @@ def send_test_webhook() -> tuple[bool, str]:
         return False, str(exc)[:300]
 
 
-def update_ticket_delivery(ticket_id: str, email_status: str, delivery_status: str) -> None:
+def update_ticket_delivery(
+    ticket_id: str, email_status: str, delivery_status: str
+) -> tuple[bool, str]:
+    """Update delivery metadata only with the server-side Supabase key."""
     if not SUPABASE_URL or not SUPABASE_READ_KEY:
-        return
+        return False, "SUPABASE_SECRET_KEY is not configured for ticket status updates."
     try:
-        requests.patch(
+        response = requests.patch(
             f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
             params={"ticket_id": f"eq.{ticket_id}"},
             headers={
@@ -530,8 +533,13 @@ def update_ticket_delivery(ticket_id: str, email_status: str, delivery_status: s
             json={"email_status": email_status, "delivery_status": delivery_status},
             timeout=15,
         )
-    except Exception:
-        pass
+        if not response.ok:
+            raise RuntimeError(
+                f"Supabase ticket status update ({response.status_code}): {response.text[:250]}"
+            )
+        return True, ""
+    except Exception as exc:
+        return False, mask_sensitive_data(str(exc))[:300]
 
 
 def load_cloud_tickets(limit: int = 100) -> tuple[list[dict[str, Any]] | None, str]:
@@ -590,13 +598,24 @@ def check_and_create_ticket(question: str) -> str | None:
         sent, email_error = send_ticket_email(ticket)
         if sent:
             ticket["Email Alert"] = f"Sent to {SUPPORT_ALERT_TO}"
-            update_ticket_delivery(
+            updated, update_error = update_ticket_delivery(
                 ticket_id, "Sent", "Email alert sent - human response not confirmed"
             )
+            if not updated:
+                st.session_state.last_support_error = (
+                    "Email waa la diray, laakiin xaaladda tigidhka laguma cusboonaysiin Supabase: "
+                    + update_error
+                )
         else:
             ticket["Email Alert"] = f"Not sent: {email_error}"
-            update_ticket_delivery(ticket_id, "Failed", "Saved to Supabase - email alert failed")
-            st.session_state.last_support_error = email_error
+            updated, update_error = update_ticket_delivery(
+                ticket_id, "Failed", "Saved to Supabase - email alert failed"
+            )
+            st.session_state.last_support_error = mask_sensitive_data(email_error)
+            if not updated:
+                st.session_state.last_support_error += (
+                    " | Xaaladda tigidhka lama cusboonaysiin: " + update_error
+                )
         # Optional webhook is retained only as an explicitly configured external handoff.
         if SUPPORT_WEBHOOK_URL:
             if not SUPPORT_WEBHOOK_URL.lower().startswith("https://"):
@@ -616,12 +635,17 @@ def check_and_create_ticket(question: str) -> str | None:
                     )
                     hook_response.raise_for_status()
                     ticket["Status"] = "Webhook accepted - human response not confirmed"
-                    update_ticket_delivery(
+                    updated, update_error = update_ticket_delivery(
                         ticket_id, "Sent" if sent else "Failed",
                         "Webhook accepted - human response not confirmed"
                     )
+                    if not updated:
+                        st.session_state.last_support_error = (
+                            "Webhook-ku wuu aqbalay dhacdada, laakiin xaaladda tigidhka "
+                            "laguma cusboonaysiin Supabase: " + update_error
+                        )
                 except Exception as exc:
-                    st.session_state.last_support_error = str(exc)[:300]
+                    st.session_state.last_support_error = mask_sensitive_data(str(exc))[:300]
     else:
         ticket["Status"] = f"Session only - {save_error}"
         st.session_state.last_support_error = save_error

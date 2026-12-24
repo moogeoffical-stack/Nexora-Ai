@@ -1,7 +1,6 @@
 import base64
 import datetime as dt
 import os
-import random
 import re
 import smtplib
 import ssl
@@ -958,7 +957,7 @@ with st.sidebar:
 
     st.divider()
     st.caption(f"🏢 **Client:** {st.session_state.company_name}")
-    st.caption("🛡️ **Security:** Input guard + PII masking for logs")
+    st.caption("🛡️ **Security:** Input guard + card/email masking for logs")
     if not supabase_client:
         database_status = "Session Memory"
     elif st.session_state.get("supabase_write_verified"):

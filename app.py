@@ -1077,6 +1077,32 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# ============================================================
+# ============================================================
+with st.expander("✨ Strategic Intelligence Center · 6 Future Capabilities", expanded=False):
+    st.caption(
+        "These six capabilities are part of the Nexora AI development roadmap. "
+        "Each will be activated after development, testing, and the required integrations and approvals."
+    )
+
+    roadmap_modules = [
+        ("🤖 Intelligent AI Agents", "Pre-approved intelligent workflows for the organization."),
+        ("🛡️ Fraud & Cybersecurity Intelligence", "Detecting risk signals and security alerts."),
+        ("🏦 Banking Intelligence", "AI capabilities for banking services and processes."),
+        ("👥 Customer Intelligence", "Understanding customer needs and personalizing service."),
+        ("⚖️ Compliance & Governance", "AI governance, data protection, and regulatory alignment."),
+        ("📈 Predictive Analytics", "Analysis and forecasts based on verified data."),
+    ]
+
+    module_columns = st.columns(2)
+    for module_index, (module_title, module_description) in enumerate(roadmap_modules):
+        with module_columns[module_index % 2]:
+            with st.container(border=True):
+                st.markdown(f"**{module_title}**")
+                st.caption(module_description)
+                st.caption("🗓️ ROADMAP • PLANNED")
+
+
 tab_chat, tab_analytics, tab_settings = st.tabs([
     "💬 AI Assistant & Commerce",
     "📊 Security, Tickets & Logs",
@@ -1245,30 +1271,6 @@ with tab_settings:
             st.info("Integration not connected")
 
 
-# ============================================================
-# ============================================================
-with st.expander("✨ Strategic Intelligence Center · 6 Future Capabilities", expanded=False):
-    st.caption(
-        "These six capabilities are part of the Nexora AI development roadmap. "
-        "Each will be activated after development, testing, and the required integrations and approvals."
-    )
-
-    roadmap_modules = [
-        ("🤖 Intelligent AI Agents", "Pre-approved intelligent workflows for the organization."),
-        ("🛡️ Fraud & Cybersecurity Intelligence", "Detecting risk signals and security alerts."),
-        ("🏦 Banking Intelligence", "AI capabilities for banking services and processes."),
-        ("👥 Customer Intelligence", "Understanding customer needs and personalizing service."),
-        ("⚖️ Compliance & Governance", "AI governance, data protection, and regulatory alignment."),
-        ("📈 Predictive Analytics", "Analysis and forecasts based on verified data."),
-    ]
-
-    module_columns = st.columns(2)
-    for module_index, (module_title, module_description) in enumerate(roadmap_modules):
-        with module_columns[module_index % 2]:
-            with st.container(border=True):
-                st.markdown(f"**{module_title}**")
-                st.caption(module_description)
-                st.caption("🗓️ ROADMAP • PLANNED")
 
 # ============================================================
 # 10. CHAT INPUT & EXECUTION PIPELINE

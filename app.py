@@ -177,7 +177,7 @@ if EBAY_ENV not in ("production", "sandbox"):
     EBAY_ENV = "sandbox"
 
 if not GEMINI_API_KEY:
-    st.error("⚠️ GEMINI_API_KEY lama helin. Ku dar Streamlit Secrets.")
+    st.error("⚠️ GEMINI_API_KEY is missing. Add it to Streamlit Secrets.")
     st.stop()
 
 
@@ -603,7 +603,7 @@ def check_and_create_ticket(question: str) -> str | None:
             )
             if not updated:
                 st.session_state.last_support_error = (
-                    "Email waa la diray, laakiin xaaladda tigidhka laguma cusboonaysiin Supabase: "
+                    "Email was sent, but the ticket status could not be updated in Supabase: "
                     + update_error
                 )
         else:
@@ -614,7 +614,7 @@ def check_and_create_ticket(question: str) -> str | None:
             st.session_state.last_support_error = mask_sensitive_data(email_error)
             if not updated:
                 st.session_state.last_support_error += (
-                    " | Xaaladda tigidhka lama cusboonaysiin: " + update_error
+                    " | Ticket status could not be updated: " + update_error
                 )
         # Optional webhook is retained only as an explicitly configured external handoff.
         if SUPPORT_WEBHOOK_URL:
@@ -705,12 +705,12 @@ def load_cloud_audit_logs(limit: int = 100) -> tuple[list[dict[str, Any]] | None
     require a public SELECT policy and could expose customer/business records.
     """
     if not SUPABASE_URL:
-        return None, "Supabase URL lama habin."
+        return None, "Supabase URL is not configured."
     if not SUPABASE_READ_KEY:
         return None, (
-            "Cloud Audit Logs akhriskoodu weli lama habayn. Ku dar "
-            "SUPABASE_SECRET_KEY gudaha Streamlit Secrets. Furahaas ha ku qorin "
-            "app.py, GitHub, ama halkan chat-ka."
+            "Cloud Audit Logs are not configured. Add "
+            "SUPABASE_SECRET_KEY to Streamlit Secrets. Never paste this key into "
+            "app.py, GitHub, or this chat."
         )
     try:
         response = requests.get(
@@ -931,19 +931,7 @@ def ask_nexora_ai(
         "6. Do not claim support for 100,000 users, specific uptime, encryption, API "
         "integrations, or compliance certifications unless verified in the provided context.\n"
         "7. Keep answers clear, helpful, concise, and professional.\n"
-        "8. Somali writing must be natural, grammatically correct, and simple. Use these "
-        "natural forms when relevant: "
-        "'Taageerada otomaatiga ah ee AI waxaa laga heli karaa barnaamijkan.'; "
-        "'Tigidhada taageerada waxaa lagu kaydiyaa Supabase haddii kaydinta joogtada ahi shaqaynayso; haddii kale kulankan app-ka oo keliya.'; "
-        "'Xogta la ansixiyay kuma jirto faahfaahintan.'; "
-        "'Fadlan la xiriir kanaalka rasmiga ah ee hay'adda.'; "
-        "'Haddii aad su'aalo kale qabto, ii soo sheeg.' For human-support availability, say exactly "
-        "'Taageerada shaqaalaha bini'aadamka ah weli kuma xirna barnaamijkan.' "
-        "For ticket storage, say exactly "
-        "'Tigidhada taageerada waxaa lagu kaydiyaa Supabase haddii kaydinta joogtada ahi shaqaynayso; haddii kale kulankan app-ka oo keliya.' "
-        "Do not use awkward phrases such as 'xiriirinta shaqaalaha ... lama xiriirin' "
-        "or introduce references/records when discussing support tickets. Avoid awkward "
-        "literal translations and spelling errors.\n"
+        "8. Respond in English only, even if the customer writes in Somali or Arabic. Do not mix languages. Use clear, plain, professional English.\n"
         "9. Do not present Murabaha amounts, eligibility documents, profit rates, "
         "or processing times unless they appear in the current approved Knowledge Base. "
         "If missing, say they are not configured in the approved information.\n"
@@ -1021,11 +1009,11 @@ def ask_nexora_ai(
     error_text = str(last_error or "")
     if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
         raise RuntimeError(
-            "Gemini API quota ayaa dhammaatay ama xadka codsiyada ayaa la gaaray. "
-            "Hubi Google AI Studio quota/billing ama sug inta xadku dib u furmayo."
+            "The Gemini API quota has been exhausted or the request limit has been reached. "
+            "Check Google AI Studio quota and billing, or wait for the limit to reset."
         )
     raise RuntimeError(
-        "Gemini models lama heli karo hadda. Hubi model-ka, API key-ga iyo internet-ka. "
+        "Gemini models are currently unavailable. Check the model, API key, and internet connection. "
         f"Faahfaahin: {error_text[:250]}"
     )
 
@@ -1131,10 +1119,10 @@ with st.sidebar:
     st.divider()
 
     st.subheader("⚡ Quick Demos")
-    if st.button("🏦 Murabaha Requirements / Shuruudaha Murabaha (KB)", use_container_width=True):
-        quick_prompt = "Iiga warran shuruudaha Murabaha iyo inta lacag la qaadan karo?"
-    if st.button("🚨 Lost Card / Kaar Lumay (Support Ticket / Tigidh Taageero)", use_container_width=True):
-        quick_prompt = "Kaarkaygii ATM-ka ayaa iga lumay. Maxaan sameeyaa?"
+    if st.button("🏦 Murabaha Requirements (Knowledge Base)", use_container_width=True):
+        quick_prompt = "What are the approved Murabaha requirements and financing amounts?"
+    if st.button("🚨 Lost Card (Create Support Ticket)", use_container_width=True):
+        quick_prompt = "I have lost my ATM card. What should I do?"
     if st.button("📱 iPhone 16 Pro Max (eBay)", use_container_width=True):
         quick_prompt = "Raadi qiimaha iPhone 16 Pro Max ee eBay"
 
@@ -1144,14 +1132,14 @@ with st.sidebar:
         for message in st.session_state.messages
     )
     st.download_button(
-        "📥 Export Audit Transcript / Soo dejiso Diiwaanka",
+        "📥 Export Audit Transcript",
         data=transcript,
         file_name=f"nexora_audit_{dt.date.today()}.txt",
         mime="text/plain",
         use_container_width=True,
     )
 
-    if st.button("🗑️ Reset Session / Dib u Bilow Kulanka", use_container_width=True):
+    if st.button("🗑️ Reset Session", use_container_width=True):
         st.session_state.answer_feedback = {}
         st.session_state.messages = [{
             "role": "assistant",
@@ -1346,19 +1334,19 @@ with tab_analytics:
     col5.metric("eBay Search Attempts", st.session_state.get("ebay_searches_count", 0))
 
     st.caption(
-        "Tirakoobka prompts-ka iyo unblocked rate-ku waa session-kan. "
+        "Prompt and unblocked-rate metrics are for this session. "
         "Blocked Threats-ka Cloud wuxuu ka yimaadaa ilaa 100-ka audit log ee ugu dambeeyay; "
-        "haddii Cloud Audit aan la heli karin, waxaa la muujiyaa tirada session-kan. "
-        "Ticket-yada waxaa Supabase lagu kaydiyaa haddii secret key-ga server-ka la habeeyo. "
-        "Gmail alert wuxuu u diraa inbox-ka Nexora oo keliya; ma xaqiijiyo in bangi ama shaqaale "
-        "bani'aadam ahi helay ama ka jawaabay. Human handoff wuxuu u baahan yahay webhook la ansixiyay."
+        "If Cloud Audit is unavailable, session totals are displayed. "
+        "Tickets are stored in Supabase when the server-side secret key is configured. "
+        "Gmail alerts are sent only to the configured Nexora inbox; this does not confirm that a bank or staff member "
+        "received or replied. Human handoff requires an approved webhook integration."
     )
 
     st.divider()
     st.markdown("### 🛡️ Local Security Self-Test")
     st.caption(
-        "Tijaabooyinkan gudaha app-ka ayay ku shaqeeyaan. Ma diraan xog, mana isticmaalaan "
-        "furayaasha sirta ah ama xogta macaamiisha."
+        "These checks run locally inside the app. They do not send data or use "
+        "secrets or customer information."
     )
     if st.button("Run Security Self-Test", key="nexora_security_self_test"):
         st.session_state.security_self_test_result = run_local_security_checks()
@@ -1367,9 +1355,9 @@ with tab_analytics:
         passed_checks = sum(1 for _, passed, _ in security_results if passed)
         total_checks = len(security_results)
         if passed_checks == total_checks:
-            st.success(f"GUUL: {passed_checks}/{total_checks} tijaabo amni ayaa gudubtay.")
+            st.success(f"SUCCESS: {passed_checks}/{total_checks} security checks passed.")
         else:
-            st.warning(f"Feejignaan: {passed_checks}/{total_checks} tijaabo amni ayaa gudubtay.")
+            st.warning(f"WARNING: {passed_checks}/{total_checks} security checks passed.")
         for check_name, passed, check_detail in security_results:
             st.write(f"{'✅' if passed else '❌'} **{check_name}:** {check_detail}")
 
@@ -1398,7 +1386,7 @@ with tab_analytics:
             )
             if st.session_state.get("supabase_write_verified"):
                 st.session_state.database_test_result = (
-                    "GUUL: Supabase wuxuu aqbalay diiwaanka tijaabada."
+                    "SUCCESS: Supabase accepted the test record."
                 )
             else:
                 st.session_state.database_test_result = (
@@ -1458,7 +1446,7 @@ with tab_analytics:
             st.caption("Persistent tickets: Supabase (latest 100).")
             st.dataframe(cloud_tickets, use_container_width=True, hide_index=True)
         else:
-            st.info("Supabase waa la akhriyey, laakiin weli ticket ma jiro.")
+            st.info("Supabase was read successfully, but no tickets are available yet.")
     else:
         st.info(cloud_tickets_error)
         if st.session_state.get("support_tickets"):
@@ -1473,7 +1461,7 @@ with tab_analytics:
         if cloud_logs:
             st.dataframe(cloud_logs, use_container_width=True, hide_index=True)
         else:
-            st.info("Supabase waa la akhriyey, laakiin weli wax audit logs ah ma jiraan.")
+            st.info("Supabase was read successfully, but no audit logs are available yet.")
     else:
         st.info(cloud_logs_error)
         if st.session_state.get("local_logs"):
@@ -1481,7 +1469,7 @@ with tab_analytics:
             st.dataframe(st.session_state.local_logs, use_container_width=True)
 
     if st.session_state.get("last_supabase_error"):
-        st.warning("Supabase log save error ayaa dhacay. Faahfaahinta farsamo ee qaladka:")
+        st.warning("A Supabase log-save error occurred. Technical error details:")
         st.code(str(st.session_state.last_supabase_error)[:700])
     if st.session_state.get("last_support_error"):
         st.warning("Support webhook error: " + st.session_state.last_support_error)
@@ -1491,21 +1479,21 @@ with tab_analytics:
 with tab_settings:
     st.subheader("🏢 White-Label Institution & Knowledge Base")
     st.caption(
-        "Halkan ka beddel magaca shirkadda iyo xogta rasmiga ah. "
-        "Ha gelin xog sir ah oo macaamiil ah."
+        "Update the organization name and approved information here. "
+        "Do not enter confidential customer information."
     )
 
     uploaded_kb = st.file_uploader(
-        "📂 Soo geli faylka xogta shirkadda (.txt ama .md)",
+        "📂 Upload Organization Knowledge Base (.txt or .md)",
         type=["txt", "md"],
     )
     if uploaded_kb is not None:
         if uploaded_kb.size > 200_000:
-            st.error("Faylku aad buu u weyn yahay. Fadlan geli fayl ka yar 200 KB.")
+            st.error("The file is too large. Please upload a file smaller than 200 KB.")
         else:
             uploaded_text = uploaded_kb.read().decode("utf-8", errors="ignore")
             st.session_state.knowledge_base = uploaded_text
-            st.success("✅ Faylka Knowledge Base waa la akhriyay. Riix Save si aad u kaydiso.")
+            st.success("✅ Knowledge Base file loaded. Select Save to apply it.")
 
     with st.form("institution_form"):
         new_name = st.text_input(
@@ -1534,7 +1522,7 @@ with tab_settings:
             st.session_state.company_name = new_name.strip() or "Nexora Enterprise"
             st.session_state.company_context = new_context.strip() or DEFAULT_COMPANY_CONTEXT
             st.session_state.knowledge_base = new_kb.strip() or DEFAULT_KNOWLEDGE_BASE
-            st.success("✅ Xogta shirkadda waxaa lagu kaydiyay session-kan.")
+            st.success("✅ Organization settings were saved for this session.")
             st.rerun()
 
     st.divider()
@@ -1610,12 +1598,12 @@ if prompt:
             st.session_state.last_app_error = error_text
             if "429" in error_text or "quota" in error_text.lower():
                 error_message = (
-                    "Gemini API quota ayaa hadda xaddidan. Fadlan sug ama hubi "
+                    "The Gemini API quota is currently limited. Please wait or check "
                     "Google AI Studio quota iyo billing settings."
                 )
             else:
                 error_message = (
-                    "Cilad farsamo ayaa dhacday. Fadlan mar kale isku day. "
+                    "A technical error occurred. Please try again. "
                     "Haddii ay sii socoto, hubi App Logs."
                 )
 

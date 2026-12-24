@@ -6,6 +6,7 @@ import re
 import smtplib
 import ssl
 import time
+import uuid
 from email.message import EmailMessage
 from typing import Any
 
@@ -451,7 +452,7 @@ def check_and_create_ticket(question: str) -> str | None:
     if not should_create:
         return None
 
-    ticket_id = f"NXR-{dt.datetime.now(dt.timezone.utc):%y%m%d}-{__import__("uuid").uuid4().hex[:10].upper()}"
+    ticket_id = f"NXR-{dt.datetime.now(dt.timezone.utc):%y%m%d}-{uuid.uuid4().hex[:10].upper()}"
     created_at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     safe_issue = mask_sensitive_data(question)[:180]
     ticket = {

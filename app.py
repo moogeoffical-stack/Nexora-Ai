@@ -972,6 +972,10 @@ with st.sidebar:
         f"🧑‍💼 **Support Handoff:** "
         f"{'Webhook configured' if SUPPORT_WEBHOOK_URL else 'Not configured'}"
     )
+    st.caption(
+        f"📧 **Gmail Alerts:** "
+        f"{'Configured' if SMTP_EMAIL and SMTP_APP_PASSWORD else 'Not configured'}"
+    )
     st.caption(f"🛍️ **eBay Mode:** {EBAY_ENV.upper()}")
     st.caption(f"🤖 **Gemini Model:** {st.session_state.active_model}")
 
@@ -1039,10 +1043,18 @@ with tab_analytics:
 
     st.divider()
     st.markdown("### 🎫 Support Tickets")
-    if st.session_state.get("support_tickets"):
-        st.dataframe(st.session_state.support_tickets, use_container_width=True)
+    cloud_tickets, cloud_tickets_error = load_cloud_tickets(limit=100)
+    if cloud_tickets is not None:
+        if cloud_tickets:
+            st.caption("Persistent tickets: Supabase (latest 100).")
+            st.dataframe(cloud_tickets, use_container_width=True, hide_index=True)
+        else:
+            st.info("Supabase waa la akhriyey, laakiin weli ticket ma jiro.")
     else:
-        st.info("Weli ma jiraan support tickets.")
+        st.info(cloud_tickets_error)
+        if st.session_state.get("support_tickets"):
+            st.caption("Session-only tickets (temporary):")
+            st.dataframe(st.session_state.support_tickets, use_container_width=True)
 
     st.divider()
     st.markdown("### 📝 Audit Logs")

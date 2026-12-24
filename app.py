@@ -249,6 +249,8 @@ defaults = {
     "last_supabase_error": "",
     "supabase_write_verified": False,
     "database_test_result": "",
+    "webhook_test_result": "",
+    "gmail_test_result": "",
     "last_support_error": "",
     "show_workspace": False,
 }
@@ -431,6 +433,53 @@ def send_ticket_email(ticket: dict[str, str]) -> tuple[bool, str]:
             server.login(SMTP_EMAIL, SMTP_APP_PASSWORD)
             server.send_message(message)
         return True, ""
+    except Exception as exc:
+        return False, str(exc)[:300]
+
+
+def send_test_email() -> tuple[bool, str]:
+    """Send a no-customer-data integration test to the configured Nexora inbox."""
+    if not SMTP_EMAIL or not SMTP_APP_PASSWORD:
+        return False, "Gmail SMTP credentials are not configured."
+    try:
+        message = EmailMessage()
+        message["Subject"] = "[Nexora AI] Gmail integration test"
+        message["From"] = SMTP_EMAIL
+        message["To"] = SUPPORT_ALERT_TO
+        message.set_content(
+            "This is a test message from Nexora AI.\n\n"
+            "No customer ticket or personal information is included.\n"
+            "This confirms only that the configured Nexora Gmail inbox accepted the test send."
+        )
+        context = ssl.create_default_context()
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=20) as server:
+            server.login(SMTP_EMAIL, SMTP_APP_PASSWORD)
+            server.send_message(message)
+        return True, f"Test email sent to {SUPPORT_ALERT_TO}."
+    except Exception as exc:
+        return False, str(exc)[:300]
+
+
+def send_test_webhook() -> tuple[bool, str]:
+    """Send a clearly marked test event; never include customer data."""
+    if not SUPPORT_WEBHOOK_URL:
+        return False, "SUPPORT_WEBHOOK_URL is not configured."
+    if not SUPPORT_WEBHOOK_URL.lower().startswith("https://"):
+        return False, "SUPPORT_WEBHOOK_URL must use HTTPS."
+    try:
+        response = requests.post(
+            SUPPORT_WEBHOOK_URL,
+            json={
+                "event_type": "nexora.integration_test",
+                "test": True,
+                "message": "Nexora AI webhook connectivity test. No customer ticket is attached.",
+                "created_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            },
+            headers={"X-Nexora-Event": "integration-test"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        return True, f"Webhook accepted the test event (HTTP {response.status_code})."
     except Exception as exc:
         return False, str(exc)[:300]
 
@@ -1244,6 +1293,49 @@ with tab_analytics:
                     str(st.session_state.get("last_supabase_error") or "Check server-side configuration.")
                 )
         st.rerun()
+
+    st.divider()
+    st.markdown("### 🧪 Integration Connectivity Tests")
+    st.caption(
+        "These tests run only when you press a button. They send no customer data: "
+        "the Gmail test sends a message to the configured Nexora inbox, and the webhook "
+        "test sends a clearly marked integration-test event."
+    )
+    test_col1, test_col2 = st.columns(2)
+    with test_col1:
+        if st.button(
+            "📧 Send Gmail Test",
+            key="nexora_gmail_test",
+            disabled=not (SMTP_EMAIL and SMTP_APP_PASSWORD),
+            use_container_width=True,
+        ):
+            ok, detail = send_test_email()
+            st.session_state.gmail_test_result = ("SUCCESS: " if ok else "ERROR: ") + detail
+            st.rerun()
+        if st.session_state.get("gmail_test_result"):
+            if st.session_state.gmail_test_result.startswith("SUCCESS:"):
+                st.success(st.session_state.gmail_test_result)
+            else:
+                st.error(st.session_state.gmail_test_result)
+        if not (SMTP_EMAIL and SMTP_APP_PASSWORD):
+            st.caption("Gmail test unavailable: configure SMTP_EMAIL and SMTP_APP_PASSWORD in Secrets.")
+    with test_col2:
+        if st.button(
+            "🔗 Send Webhook Test",
+            key="nexora_webhook_test",
+            disabled=not SUPPORT_WEBHOOK_URL,
+            use_container_width=True,
+        ):
+            ok, detail = send_test_webhook()
+            st.session_state.webhook_test_result = ("SUCCESS: " if ok else "ERROR: ") + detail
+            st.rerun()
+        if st.session_state.get("webhook_test_result"):
+            if st.session_state.webhook_test_result.startswith("SUCCESS:"):
+                st.success(st.session_state.webhook_test_result)
+            else:
+                st.error(st.session_state.webhook_test_result)
+        if not SUPPORT_WEBHOOK_URL:
+            st.caption("Webhook test unavailable: configure SUPPORT_WEBHOOK_URL in Secrets.")
 
     st.divider()
     st.markdown("### 🎫 Support Tickets")

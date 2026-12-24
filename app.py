@@ -93,6 +93,42 @@ st.markdown(
     }
     .nexora-title {font-size: 30px; font-weight: 800; margin: 2px 0; color: #fff;}
     .nexora-subtitle {color: #cbd5e1; font-size: 14px;}
+    .landing-shell {
+        position: relative; overflow: hidden;
+        background: radial-gradient(circle at 80% 10%, rgba(99,102,241,.30), transparent 32%),
+                    radial-gradient(circle at 10% 90%, rgba(14,165,233,.16), transparent 35%),
+                    linear-gradient(135deg, #111a35 0%, #10172a 55%, #0b1220 100%);
+        border: 1px solid rgba(148,163,184,.22); border-radius: 28px;
+        padding: clamp(24px, 5vw, 58px); margin: 18px 0 22px;
+        box-shadow: 0 24px 70px rgba(0,0,0,.32);
+    }
+    .landing-eyebrow {
+        display:inline-flex; align-items:center; gap:8px; color:#a5b4fc;
+        border:1px solid rgba(129,140,248,.35); background:rgba(79,70,229,.13);
+        border-radius:999px; padding:7px 12px; font-size:11px;
+        font-weight:800; letter-spacing:1.2px; text-transform:uppercase;
+    }
+    .landing-heading {
+        color:#fff; font-size:clamp(34px, 6vw, 58px); line-height:1.08;
+        font-weight:850; letter-spacing:-1.7px; margin:22px 0 14px;
+        max-width:780px;
+    }
+    .landing-copy {color:#cbd5e1; font-size:clamp(15px, 2vw, 18px);
+        line-height:1.7; max-width:700px;}
+    .landing-orb {
+        position:absolute; right:-85px; top:35px; width:280px; height:280px;
+        border-radius:50%; border:1px solid rgba(165,180,252,.22);
+        box-shadow:0 0 0 28px rgba(99,102,241,.035), 0 0 0 58px rgba(99,102,241,.025);
+        pointer-events:none;
+    }
+    .landing-card {
+        background:linear-gradient(145deg, rgba(30,41,59,.88), rgba(15,23,42,.92));
+        border:1px solid rgba(148,163,184,.18); border-radius:18px;
+        padding:18px; min-height:132px;
+    }
+    .landing-card-title {color:#f8fafc; font-weight:750; font-size:15px; margin-bottom:7px;}
+    .landing-card-copy {color:#aebbd0; font-size:13px; line-height:1.55;}
+    .landing-footnote {color:#94a3b8; font-size:12px; text-align:center; margin-top:20px;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -213,6 +249,7 @@ defaults = {
     "last_supabase_error": "",
     "supabase_write_verified": False,
     "last_support_error": "",
+    "show_workspace": False,
 }
 for key, value in defaults.items():
     if key not in st.session_state:
@@ -911,12 +948,66 @@ def render_product_cards(products: list[dict]) -> None:
                         st.markdown(f"[🔗 Open on eBay]({product['url']})")
 
 
+
+
+# ============================================================
+# 8A. ENTERPRISE WELCOME PAGE
+# A polished public-facing entry screen; existing workspace stays intact.
+# ============================================================
+if not st.session_state.get("show_workspace", False):
+    st.markdown(
+        """
+        <div class="landing-shell">
+          <div class="landing-orb"></div>
+          <div class="landing-eyebrow">✦ Enterprise AI Platform</div>
+          <div class="landing-heading">Intelligent Support.<br>Built for Business.</div>
+          <div class="landing-copy">
+            A multilingual AI customer-support experience for businesses and
+            financial institutions — with configurable knowledge, support
+            ticket workflows, and security controls.
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    if st.button("🚀  Start Conversation", type="primary", use_container_width=True):
+        st.session_state.show_workspace = True
+        st.rerun()
+
+    st.markdown("### One platform. Multiple ways to support customers.")
+    feature_cols = st.columns(4)
+    landing_features = [
+        ("💬", "AI Customer Support", "Answer customer questions using approved organization information."),
+        ("🌐", "Multilingual Experience", "Communicate in English, Somali, and Arabic."),
+        ("🛡️", "Security Controls", "Input safeguards and sensitive-data masking for logs."),
+        ("🎫", "Support Workflows", "Create support tickets and connect approved handoff services."),
+    ]
+    for feature_col, feature in zip(feature_cols, landing_features):
+        with feature_col:
+            st.markdown(
+                f'<div class="landing-card"><div style="font-size:23px;margin-bottom:12px">{feature[0]}</div>'
+                f'<div class="landing-card-title">{feature[1]}</div>'
+                f'<div class="landing-card-copy">{feature[2]}</div></div>',
+                unsafe_allow_html=True,
+            )
+
+    st.markdown(
+        '<div class="landing-footnote">Nexora AI · Enterprise customer-support platform · '
+        'Capabilities depend on institution configuration and connected services.</div>',
+        unsafe_allow_html=True,
+    )
+    st.stop()
+
+
 # ============================================================
 # 9. SIDEBAR & MAIN DASHBOARD
 # ============================================================
 quick_prompt = None
 
 with st.sidebar:
+    if st.button("← Home", use_container_width=True):
+        st.session_state.show_workspace = False
+        st.rerun()
     st.markdown("## ✨ Nexora AI")
     st.caption("ENTERPRISE & BANKING AI SUITE")
     st.divider()

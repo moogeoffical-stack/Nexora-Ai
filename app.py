@@ -970,9 +970,16 @@ if not st.session_state.get("show_workspace", False):
         """,
         unsafe_allow_html=True,
     )
-    if st.button("🚀  Start Conversation", type="primary", use_container_width=True):
+    def open_nexora_workspace():
         st.session_state.show_workspace = True
-        st.rerun()
+
+    st.button(
+        "🚀  Start Conversation",
+        type="primary",
+        use_container_width=True,
+        on_click=open_nexora_workspace,
+        key="start_nexora_conversation",
+    )
 
     st.markdown("### One platform. Multiple ways to support customers.")
     feature_cols = st.columns(4)

@@ -1048,11 +1048,11 @@ with st.sidebar:
     st.caption(f"🏢 **Client:** {st.session_state.company_name}")
     st.caption("🛡️ **Security:** Input guard + card/email masking for logs")
     if not supabase_client:
-        database_status = "Session Memory"
+        database_status = "Session Memory • cloud database not connected"
     elif st.session_state.get("supabase_write_verified"):
-        database_status = "Write Verified"
+        database_status = "Write Verified in this session"
     else:
-        database_status = "Configured - write not yet verified"
+        database_status = "Connected • no write verified in this session"
     st.caption(f"☁️ **Database:** {database_status}")
     st.caption(
         f"🧑‍💼 **Support Handoff:** "

@@ -297,8 +297,7 @@ def build_security_notice(language: str | None) -> str:
         )
     return (
         "**Security Notice:** Nexora AI's protection system blocked your request. "
-        "Confidential information and system keys cannot be shared."
-    )
+        "Confidential information and system keys cannot be shared."    )
 
 
 def mask_sensitive_data(text: str) -> str:
@@ -452,7 +451,7 @@ def check_and_create_ticket(question: str) -> str | None:
     if not should_create:
         return None
 
-    ticket_id = f"NXR-{dt.datetime.now(dt.timezone.utc):%y%m%d}-{random.randint(1000, 9999)}"
+    ticket_id = f"NXR-{dt.datetime.now(dt.timezone.utc):%y%m%d}-{__import__("uuid").uuid4().hex[:10].upper()}"
     created_at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     safe_issue = mask_sensitive_data(question)[:180]
     ticket = {
@@ -597,8 +596,7 @@ def load_cloud_audit_logs(limit: int = 100) -> tuple[list[dict[str, Any]] | None
 
 
 # ============================================================
-# 6. EBAY COMMERCE ENGINE
-# ============================================================
+# 6. EBAY COMMERCE ENGINE# ============================================================
 def ebay_api_base() -> str:
     return (
         "https://api.sandbox.ebay.com"
@@ -791,13 +789,13 @@ def ask_nexora_ai(
         "8. Somali writing must be natural, grammatically correct, and simple. Use these "
         "natural forms when relevant: "
         "'Taageerada otomaatiga ah ee AI waxaa laga heli karaa barnaamijkan.'; "
-        "'Tigidhada taageerada waxaa lagu kaydiyaa kulankan app-ka oo keliya.'; "
+        "'Tigidhada taageerada waxaa lagu kaydiyaa Supabase haddii kaydinta joogtada ahi shaqaynayso; haddii kale kulankan app-ka oo keliya.'; "
         "'Xogta la ansixiyay kuma jirto faahfaahintan.'; "
         "'Fadlan la xiriir kanaalka rasmiga ah ee hay'adda.'; "
         "'Haddii aad su'aalo kale qabto, ii soo sheeg.' For human-support availability, say exactly "
         "'Taageerada shaqaalaha bini'aadamka ah weli kuma xirna barnaamijkan.' "
         "For ticket storage, say exactly "
-        "'Tigidhada taageerada waxaa lagu kaydiyaa kulankan app-ka oo keliya.' "
+        "'Tigidhada taageerada waxaa lagu kaydiyaa Supabase haddii kaydinta joogtada ahi shaqaynayso; haddii kale kulankan app-ka oo keliya.' "
         "Do not use awkward phrases such as 'xiriirinta shaqaalaha ... lama xiriirin' "
         "or introduce references/records when discussing support tickets. Avoid awkward "
         "literal translations and spelling errors.\n"
@@ -897,8 +895,7 @@ def render_product_cards(products: list[dict]) -> None:
     cols = st.columns(min(len(products), 2))
     for idx, product in enumerate(products):
         with cols[idx % 2]:
-            with st.container(border=True):
-                image_col, info_col = st.columns([1, 2.2])
+            with st.container(border=True):                image_col, info_col = st.columns([1, 2.2])
                 with image_col:
                     if product.get("image"):
                         st.image(product["image"], use_container_width=True)
@@ -971,7 +968,7 @@ with st.sidebar:
     )
     st.caption(
         f"📧 **Gmail Alerts:** "
-        f"{'Configured' if SMTP_EMAIL and SMTP_APP_PASSWORD else 'Not configured'}"
+        f"{'Credentials added - test pending' if SMTP_EMAIL and SMTP_APP_PASSWORD else 'Not configured'}"
     )
     st.caption(f"🛍️ **eBay Mode:** {EBAY_ENV.upper()}")
     st.caption(f"🤖 **Gemini Model:** {st.session_state.active_model}")
@@ -1011,31 +1008,46 @@ with tab_chat:
 with tab_analytics:
     st.subheader("📊 Security, Tickets & Interaction Analytics")
 
+    # Cloud audit history includes security-block markers; the count below is
+    # explicitly limited to the latest 100 records loaded for this dashboard.
+    cloud_logs, cloud_logs_error = load_cloud_audit_logs(limit=100)
+    session_blocked_events = st.session_state.get("security_events", 0)
+    cloud_blocked_events = sum(
+        1 for row in (cloud_logs or [])
+        if "[NEXORA_AUDIT_STATUS: Blocked (Security)]"
+        in str(row.get("ai_response", ""))
+    )
+    displayed_blocked_events = (
+        cloud_blocked_events if cloud_logs is not None else session_blocked_events
+    )
+
     col1, col2, col3, col4, col5 = st.columns(5)
     total_msgs = len([
         message for message in st.session_state.messages
         if message["role"] == "user"
     ])
-    blocked_events = st.session_state.get("security_events", 0)
     tickets_count = len(st.session_state.get("support_tickets", []))
     unblocked_rate = (
-        round(max(total_msgs - blocked_events, 0) / total_msgs * 100, 1)
+        round(max(total_msgs - session_blocked_events, 0) / total_msgs * 100, 1)
         if total_msgs else 100.0
     )
 
-    col1.metric("Total Prompts", total_msgs)
-    col2.metric("Session Tickets", tickets_count)
-    col3.metric("Session Blocked Threats", blocked_events)
-    col4.metric("Unblocked Prompt Rate", f"{unblocked_rate}%")
+    col1.metric("Session Prompts", total_msgs)
+    col2.metric("Tickets This Session", tickets_count)
+    col3.metric(
+        "Cloud Blocked (latest 100)" if cloud_logs is not None else "Session Blocked Threats",
+        displayed_blocked_events,
+    )
+    col4.metric("Session Unblocked Prompt Rate", f"{unblocked_rate}%")
     col5.metric("eBay Search Attempts", st.session_state.get("ebay_searches_count", 0))
 
     st.caption(
-        "Ogow: tirakoobyadu waa session-kan oo keliya. Ticket-yada waxay dibadda u baxaan "
-        "oo keliya haddii SUPPORT_WEBHOOK_URL la habeeyo; webhook aqbalaaddu ma xaqiijiso "
-        "in shaqaale bani'aadam ahi jawaabay. Audit logs waxaa Supabase loo diraa marka "
-        "qoraal-gelinta nexora_logs si guul leh u shaqayso. "
-        "Unblocked Prompt Rate wuxuu cabbiraa prompts aan la xannibin; xannibaad guul leh "
-        "waxay muujinaysaa in guard-ku diiday codsi halis ah, mana aha fashilka difaaca."
+        "Tirakoobka prompts-ka iyo unblocked rate-ku waa session-kan. "
+        "Blocked Threats-ka Cloud wuxuu ka yimaadaa ilaa 100-ka audit log ee ugu dambeeyay; "
+        "haddii Cloud Audit aan la heli karin, waxaa la muujiyaa tirada session-kan. "
+        "Ticket-yada waxaa Supabase lagu kaydiyaa haddii secret key-ga server-ka la habeeyo. "
+        "Gmail alert wuxuu u diraa inbox-ka Nexora oo keliya; ma xaqiijiyo in bangi ama shaqaale "
+        "bani'aadam ahi helay ama ka jawaabay. Human handoff wuxuu u baahan yahay webhook la ansixiyay."
     )
 
     st.divider()
@@ -1057,7 +1069,6 @@ with tab_analytics:
     st.markdown("### 📝 Audit Logs")
     st.caption("Cloud history: Supabase records (up to 100 latest entries).")
 
-    cloud_logs, cloud_logs_error = load_cloud_audit_logs(limit=100)
     if cloud_logs is not None:
         if cloud_logs:
             st.dataframe(cloud_logs, use_container_width=True, hide_index=True)
@@ -1183,7 +1194,7 @@ if prompt:
                 "content": answer,
                 "products": products,
             })
-            status = f"Session Ticket {ticket_id}" if ticket_id else "Resolved"
+            status = f"Support Ticket {ticket_id}" if ticket_id else "Resolved"
             save_interaction(prompt, answer, status=status)
 
         except Exception as exc:

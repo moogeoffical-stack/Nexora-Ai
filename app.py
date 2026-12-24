@@ -1,9 +1,12 @@
 import base64
 import datetime as dt
 import os
-import random
 import re
+import smtplib
+import ssl
 import time
+import uuid
+from email.message import EmailMessage
 from typing import Any
 
 import requests
@@ -130,6 +133,9 @@ SUPABASE_KEY = get_secret("SUPABASE_ANON_KEY") or get_secret("SUPABASE_KEY")
 # Read audit history only with a server-side secret key; never expose it in the UI.
 SUPABASE_READ_KEY = get_secret("SUPABASE_SECRET_KEY") or get_secret("SUPABASE_SERVICE_ROLE_KEY")
 SUPPORT_WEBHOOK_URL = get_secret("SUPPORT_WEBHOOK_URL")
+SMTP_EMAIL = get_secret("SMTP_EMAIL")
+SMTP_APP_PASSWORD = get_secret("SMTP_APP_PASSWORD").replace(" ", "")
+SUPPORT_ALERT_TO = get_secret("SUPPORT_ALERT_TO", "anexora046@gmail.com")
 
 if EBAY_ENV not in ("production", "sandbox"):
     EBAY_ENV = "sandbox"
@@ -151,7 +157,7 @@ DEFAULT_COMPANY_CONTEXT = (
 
 DEFAULT_KNOWLEDGE_BASE = """
 [APPROVED INSTITUTIONAL KNOWLEDGE BASE]
-- Customer Support: Automated AI support is available through this app. Human escalation is NOT connected yet; support tickets are recorded in the current app session only.
+- Customer Support: Automated AI support is available through this app. Support tickets can be stored in the configured Supabase database. Human escalation is NOT connected unless an approved support webhook is configured.
 - Emergency Card Support: For lost or stolen ATM/Visa cards, create a support ticket when possible.
   A ticket is not proof that a card has been blocked or that a bank team has been notified.
   The customer must contact the bank's official emergency channel to block the card.
@@ -329,13 +335,125 @@ def classify_support_issue(question: str) -> tuple[bool, str]:
     return False, ""
 
 
+def save_ticket_to_cloud(ticket: dict[str, str]) -> tuple[bool, str]:
+    """Insert once using a unique ticket ID; service-role key stays server-side."""
+    if not SUPABASE_URL:
+        return False, "Supabase URL is missing"
+    if not SUPABASE_READ_KEY:
+        return False, "SUPABASE_SECRET_KEY is required for private ticket storage"
+    try:
+        response = requests.post(
+            f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
+            params={"on_conflict": "ticket_id"},
+            headers={
+                "apikey": SUPABASE_READ_KEY,
+                "Content-Type": "application/json",
+                "Prefer": "resolution=ignore-duplicates,return=representation",
+            },
+            json={
+                "ticket_id": ticket["Ticket ID"],
+                "created_at": ticket["Time (UTC)"],
+                "organization_name": ticket["Organization"],
+                "priority": ticket["Priority"],
+                "customer_issue": ticket["Issue"],
+                "delivery_status": "Created",
+                "email_status": "Pending",
+            },
+            timeout=15,
+        )
+        if not response.ok:
+            raise RuntimeError(
+                f"Supabase ticket API ({response.status_code}): {response.text[:300]}"
+            )
+        rows = response.json()
+        if not isinstance(rows, list) or not rows:
+            return False, "Duplicate ticket ID; no second notification sent"
+        return True, ""
+    except Exception as exc:
+        return False, str(exc)[:350]
+
+
+def send_ticket_email(ticket: dict[str, str]) -> tuple[bool, str]:
+    """Send a ticket alert using a Gmail App Password stored in Streamlit Secrets."""
+    if not SMTP_EMAIL or not SMTP_APP_PASSWORD:
+        return False, "Gmail SMTP is not configured"
+    try:
+        message = EmailMessage()
+        message["Subject"] = f"[Nexora AI] {ticket['Priority']} support ticket {ticket['Ticket ID']}"
+        message["From"] = SMTP_EMAIL
+        message["To"] = SUPPORT_ALERT_TO
+        message.set_content(
+            "Nexora AI support ticket alert\n\n"
+            f"Ticket ID: {ticket['Ticket ID']}\n"
+            f"Customer issue: {ticket['Issue']}\n"
+            f"Priority: {ticket['Priority']}\n"
+            f"Organization: {ticket['Organization']}\n"
+            f"Creation time (UTC): {ticket['Time (UTC)']}\n\n"
+            "This is an automated alert to the configured Nexora inbox. "
+            "It does not mean a bank team or human agent has been notified."
+        )
+        context = ssl.create_default_context()
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=20) as server:
+            server.login(SMTP_EMAIL, SMTP_APP_PASSWORD)
+            server.send_message(message)
+        return True, ""
+    except Exception as exc:
+        return False, str(exc)[:300]
+
+
+def update_ticket_delivery(ticket_id: str, email_status: str, delivery_status: str) -> None:
+    if not SUPABASE_URL or not SUPABASE_READ_KEY:
+        return
+    try:
+        requests.patch(
+            f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
+            params={"ticket_id": f"eq.{ticket_id}"},
+            headers={
+                "apikey": SUPABASE_READ_KEY,
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal",
+            },
+            json={"email_status": email_status, "delivery_status": delivery_status},
+            timeout=15,
+        )
+    except Exception:
+        pass
+
+
+def load_cloud_tickets(limit: int = 100) -> tuple[list[dict[str, Any]] | None, str]:
+    if not SUPABASE_URL or not SUPABASE_READ_KEY:
+        return None, "Cloud tickets waxay u baahan yihiin SUPABASE_SECRET_KEY."
+    try:
+        response = requests.get(
+            f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
+            headers={
+                "apikey": SUPABASE_READ_KEY,
+                "Accept": "application/json",
+            },
+            params={
+                "select": "ticket_id,created_at,organization_name,priority,customer_issue,delivery_status,email_status",
+                "order": "created_at.desc",
+                "limit": str(min(max(int(limit), 1), 200)),
+            },
+            timeout=15,
+        )
+        if not response.ok:
+            raise RuntimeError(f"Supabase tickets ({response.status_code}): {response.text[:300]}")
+        rows = response.json()
+        if not isinstance(rows, list):
+            raise RuntimeError("Supabase wuxuu soo celiyay xog tickets aan la filayn.")
+        return rows, ""
+    except Exception as exc:
+        return None, str(exc)[:400]
+
+
 def check_and_create_ticket(question: str) -> str | None:
     should_create, priority = classify_support_issue(question)
     if not should_create:
         return None
 
-    ticket_id = f"NXR-{dt.datetime.now(dt.timezone.utc):%y%m%d}-{random.randint(1000, 9999)}"
-    created_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M")
+    ticket_id = f"NXR-{dt.datetime.now(dt.timezone.utc):%y%m%d}-{uuid.uuid4().hex[:10].upper()}"
+    created_at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     safe_issue = mask_sensitive_data(question)[:180]
     ticket = {
         "Ticket ID": ticket_id,
@@ -343,38 +461,54 @@ def check_and_create_ticket(question: str) -> str | None:
         "Organization": st.session_state.company_name,
         "Priority": priority,
         "Issue": safe_issue,
-        "Status": "Session only - SUPPORT_WEBHOOK_URL not configured",
+        "Status": "Session only - persistent storage not configured",
+        "Email Alert": "Not sent",
     }
 
-    # Optional real handoff: an HTTPS webhook must be configured by the app owner.
-    # A successful webhook response confirms receipt by the endpoint, not a human reply.
-    if SUPPORT_WEBHOOK_URL:
-        if not SUPPORT_WEBHOOK_URL.lower().startswith("https://"):
-            ticket["Status"] = "Session only - support webhook must use HTTPS"
-            st.session_state.last_support_error = "SUPPORT_WEBHOOK_URL must start with https://"
+    saved, save_error = save_ticket_to_cloud(ticket)
+    if saved:
+        ticket["Status"] = "Saved to Supabase - human response not confirmed"
+        sent, email_error = send_ticket_email(ticket)
+        if sent:
+            ticket["Email Alert"] = f"Sent to {SUPPORT_ALERT_TO}"
+            update_ticket_delivery(
+                ticket_id, "Sent", "Email alert sent - human response not confirmed"
+            )
         else:
-            try:
-                response = requests.post(
-                    SUPPORT_WEBHOOK_URL,
-                    json={
-                        "ticket_id": ticket_id,
-                        "created_at_utc": created_at,
-                        "organization": st.session_state.company_name,
-                        "priority": priority,
-                        "issue": safe_issue,
-                    },
-                    timeout=10,
-                )
-                response.raise_for_status()
-                ticket["Status"] = "Webhook accepted - human response not confirmed"
-                st.session_state.last_support_error = ""
-            except Exception as exc:
-                ticket["Status"] = "Session only - webhook delivery failed"
-                st.session_state.last_support_error = str(exc)[:300]
+            ticket["Email Alert"] = f"Not sent: {email_error}"
+            update_ticket_delivery(ticket_id, "Failed", "Saved to Supabase - email alert failed")
+            st.session_state.last_support_error = email_error
+        # Optional webhook is retained only as an explicitly configured external handoff.
+        if SUPPORT_WEBHOOK_URL:
+            if not SUPPORT_WEBHOOK_URL.lower().startswith("https://"):
+                st.session_state.last_support_error = "SUPPORT_WEBHOOK_URL must use HTTPS"
+            else:
+                try:
+                    hook_response = requests.post(
+                        SUPPORT_WEBHOOK_URL,
+                        json={
+                            "ticket_id": ticket_id,
+                            "created_at_utc": created_at,
+                            "organization": st.session_state.company_name,
+                            "priority": priority,
+                            "issue": safe_issue,
+                        },
+                        timeout=10,
+                    )
+                    hook_response.raise_for_status()
+                    ticket["Status"] = "Webhook accepted - human response not confirmed"
+                    update_ticket_delivery(
+                        ticket_id, "Sent" if sent else "Failed",
+                        "Webhook accepted - human response not confirmed"
+                    )
+                except Exception as exc:
+                    st.session_state.last_support_error = str(exc)[:300]
+    else:
+        ticket["Status"] = f"Session only - {save_error}"
+        st.session_state.last_support_error = save_error
 
     st.session_state.support_tickets.insert(0, ticket)
     return ticket_id
-
 
 def save_interaction(question: str, answer: str, status: str = "Resolved") -> None:
     safe_q = mask_sensitive_data(question)
@@ -646,8 +780,8 @@ def ask_nexora_ai(
         "remittance fees of 1.5% or 2.5%.\\n"
         "3. Never claim that a bank card was blocked, a transaction reversed, a security "
         "team notified, or a human agent contacted unless a connected system confirms it.\n"
-        "4. A ticket ID means only that a ticket record was created in this app session. "
-        "It does not mean the bank was notified or that an account/card action occurred.\n"
+        "4. A ticket ID means only that a support ticket record was created. It does not "
+        "mean the bank was notified, a human agent replied, or an account/card action occurred.\n"
         "5. For a lost/stolen card or suspected unauthorized transaction, advise the "
         "customer to contact the bank's official emergency number/app immediately to "
         "block the card and report the transaction. Do not ask for PIN, password, or full card number.\n"
@@ -657,13 +791,13 @@ def ask_nexora_ai(
         "8. Somali writing must be natural, grammatically correct, and simple. Use these "
         "natural forms when relevant: "
         "'Taageerada otomaatiga ah ee AI waxaa laga heli karaa barnaamijkan.'; "
-        "'Tigidhada taageerada waxaa lagu kaydiyaa kulankan app-ka oo keliya.'; "
+        "'Tigidhada taageerada waxaa lagu kaydiyaa Supabase haddii kaydinta joogtada ahi shaqaynayso; haddii kale kulankan app-ka oo keliya.'; "
         "'Xogta la ansixiyay kuma jirto faahfaahintan.'; "
         "'Fadlan la xiriir kanaalka rasmiga ah ee hay'adda.'; "
         "'Haddii aad su'aalo kale qabto, ii soo sheeg.' For human-support availability, say exactly "
         "'Taageerada shaqaalaha bini'aadamka ah weli kuma xirna barnaamijkan.' "
         "For ticket storage, say exactly "
-        "'Tigidhada taageerada waxaa lagu kaydiyaa kulankan app-ka oo keliya.' "
+        "'Tigidhada taageerada waxaa lagu kaydiyaa Supabase haddii kaydinta joogtada ahi shaqaynayso; haddii kale kulankan app-ka oo keliya.' "
         "Do not use awkward phrases such as 'xiriirinta shaqaalaha ... lama xiriirin' "
         "or introduce references/records when discussing support tickets. Avoid awkward "
         "literal translations and spelling errors.\n"
@@ -704,8 +838,8 @@ def ask_nexora_ai(
         )
     if ticket_id:
         final_prompt += (
-            f"\n\n[APP SESSION TICKET CREATED: {ticket_id}. "
-            "This ticket has not been sent to an external bank or operations system.]"
+            f"\n\n[SUPPORT TICKET CREATED: {ticket_id}. "
+            "This record does not prove that a bank or human support team was notified.]"
         )
     if product_context:
         final_prompt += f"\n\nVerified eBay API results:\n{product_context}"
@@ -823,7 +957,7 @@ with st.sidebar:
 
     st.divider()
     st.caption(f"🏢 **Client:** {st.session_state.company_name}")
-    st.caption("🛡️ **Security:** Input guard + PII masking for logs")
+    st.caption("🛡️ **Security:** Input guard + card/email masking for logs")
     if not supabase_client:
         database_status = "Session Memory"
     elif st.session_state.get("supabase_write_verified"):
@@ -834,6 +968,10 @@ with st.sidebar:
     st.caption(
         f"🧑‍💼 **Support Handoff:** "
         f"{'Webhook configured' if SUPPORT_WEBHOOK_URL else 'Not configured'}"
+    )
+    st.caption(
+        f"📧 **Gmail Alerts:** "
+        f"{'Credentials added - test pending' if SMTP_EMAIL and SMTP_APP_PASSWORD else 'Not configured'}"
     )
     st.caption(f"🛍️ **eBay Mode:** {EBAY_ENV.upper()}")
     st.caption(f"🤖 **Gemini Model:** {st.session_state.active_model}")
@@ -873,45 +1011,67 @@ with tab_chat:
 with tab_analytics:
     st.subheader("📊 Security, Tickets & Interaction Analytics")
 
+    # Cloud audit history includes security-block markers; the count below is
+    # explicitly limited to the latest 100 records loaded for this dashboard.
+    cloud_logs, cloud_logs_error = load_cloud_audit_logs(limit=100)
+    session_blocked_events = st.session_state.get("security_events", 0)
+    cloud_blocked_events = sum(
+        1 for row in (cloud_logs or [])
+        if "[NEXORA_AUDIT_STATUS: Blocked (Security)]"
+        in str(row.get("ai_response", ""))
+    )
+    displayed_blocked_events = (
+        cloud_blocked_events if cloud_logs is not None else session_blocked_events
+    )
+
     col1, col2, col3, col4, col5 = st.columns(5)
     total_msgs = len([
         message for message in st.session_state.messages
         if message["role"] == "user"
     ])
-    blocked_events = st.session_state.get("security_events", 0)
     tickets_count = len(st.session_state.get("support_tickets", []))
     unblocked_rate = (
-        round(max(total_msgs - blocked_events, 0) / total_msgs * 100, 1)
+        round(max(total_msgs - session_blocked_events, 0) / total_msgs * 100, 1)
         if total_msgs else 100.0
     )
 
-    col1.metric("Total Prompts", total_msgs)
-    col2.metric("Session Tickets", tickets_count)
-    col3.metric("Session Blocked Threats", blocked_events)
-    col4.metric("Unblocked Prompt Rate", f"{unblocked_rate}%")
+    col1.metric("Session Prompts", total_msgs)
+    col2.metric("Tickets This Session", tickets_count)
+    col3.metric(
+        "Cloud Blocked (latest 100)" if cloud_logs is not None else "Session Blocked Threats",
+        displayed_blocked_events,
+    )
+    col4.metric("Session Unblocked Prompt Rate", f"{unblocked_rate}%")
     col5.metric("eBay Search Attempts", st.session_state.get("ebay_searches_count", 0))
 
     st.caption(
-        "Ogow: tirakoobyadu waa session-kan oo keliya. Ticket-yada waxay dibadda u baxaan "
-        "oo keliya haddii SUPPORT_WEBHOOK_URL la habeeyo; webhook aqbalaaddu ma xaqiijiso "
-        "in shaqaale bani'aadam ahi jawaabay. Audit logs waxaa Supabase loo diraa marka "
-        "qoraal-gelinta nexora_logs si guul leh u shaqayso. "
-        "Unblocked Prompt Rate wuxuu cabbiraa prompts aan la xannibin; xannibaad guul leh "
-        "waxay muujinaysaa in guard-ku diiday codsi halis ah, mana aha fashilka difaaca."
+        "Tirakoobka prompts-ka iyo unblocked rate-ku waa session-kan. "
+        "Blocked Threats-ka Cloud wuxuu ka yimaadaa ilaa 100-ka audit log ee ugu dambeeyay; "
+        "haddii Cloud Audit aan la heli karin, waxaa la muujiyaa tirada session-kan. "
+        "Ticket-yada waxaa Supabase lagu kaydiyaa haddii secret key-ga server-ka la habeeyo. "
+        "Gmail alert wuxuu u diraa inbox-ka Nexora oo keliya; ma xaqiijiyo in bangi ama shaqaale "
+        "bani'aadam ahi helay ama ka jawaabay. Human handoff wuxuu u baahan yahay webhook la ansixiyay."
     )
 
     st.divider()
     st.markdown("### 🎫 Support Tickets")
-    if st.session_state.get("support_tickets"):
-        st.dataframe(st.session_state.support_tickets, use_container_width=True)
+    cloud_tickets, cloud_tickets_error = load_cloud_tickets(limit=100)
+    if cloud_tickets is not None:
+        if cloud_tickets:
+            st.caption("Persistent tickets: Supabase (latest 100).")
+            st.dataframe(cloud_tickets, use_container_width=True, hide_index=True)
+        else:
+            st.info("Supabase waa la akhriyey, laakiin weli ticket ma jiro.")
     else:
-        st.info("Weli ma jiraan support tickets.")
+        st.info(cloud_tickets_error)
+        if st.session_state.get("support_tickets"):
+            st.caption("Session-only tickets (temporary):")
+            st.dataframe(st.session_state.support_tickets, use_container_width=True)
 
     st.divider()
     st.markdown("### 📝 Audit Logs")
     st.caption("Cloud history: Supabase records (up to 100 latest entries).")
 
-    cloud_logs, cloud_logs_error = load_cloud_audit_logs(limit=100)
     if cloud_logs is not None:
         if cloud_logs:
             st.dataframe(cloud_logs, use_container_width=True, hide_index=True)
@@ -1037,7 +1197,7 @@ if prompt:
                 "content": answer,
                 "products": products,
             })
-            status = f"Session Ticket {ticket_id}" if ticket_id else "Resolved"
+            status = f"Support Ticket {ticket_id}" if ticket_id else "Resolved"
             save_interaction(prompt, answer, status=status)
 
         except Exception as exc:

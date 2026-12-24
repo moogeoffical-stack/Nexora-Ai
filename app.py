@@ -987,34 +987,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# ============================================================
-# STRATEGIC INTELLIGENCE MODULES (ROADMAP DISPLAY ONLY)
-# These are planned capabilities, not active production features.
-# ============================================================
-st.markdown("### ✨ Strategic Intelligence Modules")
-st.caption(
-    "Lixdan awoodood waa qorshaha horumarinta Nexora AI. "
-    "Mid kasta waxaa la hawlgelin doonaa marka la dhiso, la tijaabiyo, "
-    "lana helo isku-xirro iyo oggolaansho ku habboon."
-)
-
-roadmap_modules = [
-    ("🤖 Intelligent AI Agents", "Hawlo caqli leh oo ay shirkaddu horay u ansixisay."),
-    ("🛡️ Fraud & Cybersecurity Intelligence", "Ogaanshaha calaamadaha khatarta iyo digniinaha amniga."),
-    ("🏦 Banking Intelligence", "Awoodaha AI ee adeegyada iyo habraacyada bangiyada."),
-    ("👥 Customer Intelligence", "Fahamka baahida macaamiisha iyo adeeg ku habboon."),
-    ("⚖️ Compliance & Governance", "Maamulka AI, ilaalinta xogta iyo raacista xeerarka."),
-    ("📈 Predictive Analytics", "Falanqayn iyo saadaalin ku salaysan xog la xaqiijiyey."),
-]
-
-module_columns = st.columns(3)
-for module_index, (module_title, module_description) in enumerate(roadmap_modules):
-    with module_columns[module_index % 3]:
-        with st.container(border=True):
-            st.markdown(f"**{module_title}**")
-            st.caption(module_description)
-            st.caption("🗓️ ROADMAP • PLANNED")
-
 tab_chat, tab_analytics, tab_settings = st.tabs([
     "💬 AI Assistant & Commerce",
     "📊 Security, Tickets & Logs",
@@ -1174,6 +1146,35 @@ with tab_settings:
             st.caption("Waxay u baahan tahay SIP/Twilio setup iyo human-agent routing.")
             st.info("Integration not connected")
 
+
+# ============================================================
+# STRATEGIC INTELLIGENCE CENTER (ROADMAP DISPLAY ONLY)
+# Kept below the main workspace so the assistant remains prominent.
+# These are planned capabilities, not active production features.
+# ============================================================
+with st.expander("✨ Strategic Intelligence Center  ·  6 Future Capabilities", expanded=False):
+    st.caption(
+        "Lixdan awoodood waa qorshaha horumarinta Nexora AI. "
+        "Mid kasta waxaa la hawlgelin doonaa marka la dhiso, la tijaabiyo, "
+        "lana helo isku-xirro iyo oggolaansho ku habboon."
+    )
+
+    roadmap_modules = [
+        ("🤖 Intelligent AI Agents", "Hawlo caqli leh oo ay shirkaddu horay u ansixisay."),
+        ("🛡️ Fraud & Cybersecurity Intelligence", "Ogaanshaha calaamadaha khatarta iyo digniinaha amniga."),
+        ("🏦 Banking Intelligence", "Awoodaha AI ee adeegyada iyo habraacyada bangiyada."),
+        ("👥 Customer Intelligence", "Fahamka baahida macaamiisha iyo adeeg ku habboon."),
+        ("⚖️ Compliance & Governance", "Maamulka AI, ilaalinta xogta iyo raacista xeerarka."),
+        ("📈 Predictive Analytics", "Falanqayn iyo saadaalin ku salaysan xog la xaqiijiyey."),
+    ]
+
+    module_columns = st.columns(2)
+    for module_index, (module_title, module_description) in enumerate(roadmap_modules):
+        with module_columns[module_index % 2]:
+            with st.container(border=True):
+                st.markdown(f"**{module_title}**")
+                st.caption(module_description)
+                st.caption("🗓️ ROADMAP • PLANNED")
 
 # ============================================================
 # 10. CHAT INPUT & EXECUTION PIPELINE

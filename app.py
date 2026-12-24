@@ -248,6 +248,7 @@ defaults = {
     "last_app_error": "",
     "last_supabase_error": "",
     "supabase_write_verified": False,
+    "database_test_result": "",
     "last_support_error": "",
     "show_workspace": False,
 }
@@ -500,6 +501,9 @@ def check_and_create_ticket(question: str) -> str | None:
 
     saved, save_error = save_ticket_to_cloud(ticket)
     if saved:
+        # A successful ticket insert is a verified cloud database write.
+        st.session_state.supabase_write_verified = True
+        st.session_state.last_supabase_error = ""
         # Clear any stale error from an earlier ticket attempt.
         st.session_state.last_support_error = ""
         ticket["Status"] = "Saved to Supabase - human response not confirmed"
@@ -1206,6 +1210,40 @@ with tab_analytics:
         "Gmail alert wuxuu u diraa inbox-ka Nexora oo keliya; ma xaqiijiyo in bangi ama shaqaale "
         "bani'aadam ahi helay ama ka jawaabay. Human handoff wuxuu u baahan yahay webhook la ansixiyay."
     )
+
+    st.divider()
+    st.markdown("### 🔌 Database Write Verification")
+    st.caption(
+        "Run a clearly labeled test write to verify that Nexora AI can save an audit record "
+        "to Supabase. The test contains no customer information."
+    )
+    if st.session_state.get("database_test_result"):
+        if st.session_state.database_test_result.startswith("SUCCESS:"):
+            st.success(st.session_state.database_test_result)
+        else:
+            st.error(st.session_state.database_test_result)
+
+    if st.button("🧪 Run Database Write Test", key="nexora_database_write_test"):
+        if not supabase_client:
+            st.session_state.database_test_result = (
+                "ERROR: Supabase URL or publishable/anon key is not configured."
+            )
+        else:
+            save_interaction(
+                "NEXORA SYSTEM CHECK — DATABASE WRITE TEST",
+                "A test audit record was written from the Nexora AI dashboard. No customer data was used.",
+                status="System Test",
+            )
+            if st.session_state.get("supabase_write_verified"):
+                st.session_state.database_test_result = (
+                    "SUCCESS: Supabase accepted the test audit record."
+                )
+            else:
+                st.session_state.database_test_result = (
+                    "ERROR: Supabase write failed. " +
+                    str(st.session_state.get("last_supabase_error") or "Check server-side configuration.")
+                )
+        st.rerun()
 
     st.divider()
     st.markdown("### 🎫 Support Tickets")

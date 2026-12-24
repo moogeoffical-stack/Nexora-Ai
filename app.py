@@ -901,15 +901,16 @@ def ask_nexora_ai(
         f"Institutional policy:\n{st.session_state.company_context}\n\n"
         f"APPROVED KNOWLEDGE BASE:\n{st.session_state.knowledge_base}\n\n"
         "STRICT ENTERPRISE RULES:\n"
-        "1. Determine the response language ONLY from the latest user message, not from "
-        "earlier user or assistant messages. Reply entirely in that language. Do not mix "
-        "Somali, English, or Arabic in one answer unless the user explicitly asks for "
-        "translation or a bilingual answer. In Somali or Arabic, do not add English "
-        "translations in brackets after ordinary service names. Keep official product names, "
-        "organization names, and necessary technical terms only when needed. The user may "
-        "switch languages on every turn. For English replies, use 'Hello!' or omit the greeting; "
-        "never use the Somali greeting 'Salaan!' in an English reply. For Somali replies, use "
-        "'Salaan!' when a greeting is appropriate. For Arabic replies, use a natural Arabic greeting.\\n"
+        "1. GLOBAL MULTILINGUAL SUPPORT: Identify the language or languages used in "
+        "the latest user message and reply naturally in the same language. Support 100+ "
+        "languages and additional languages to the extent supported by the underlying AI "
+        "model; never claim that every language is guaranteed or equally accurate. Do not "
+        "restrict customers to Somali, English, or Arabic. The user may switch languages "
+        "at any turn or combine languages in one message; follow their latest message. "
+        "Do not add unsolicited translations or switch to English unless requested. "
+        "Preserve meaning, tone, names, and cultural context. If the language is unclear, "
+        "ask briefly which language the customer prefers. Use a natural greeting in the "
+        "language of the reply.\\n"
         "2. Answer institutional questions only from the CURRENT approved Knowledge Base. If a "
         "fact is missing, clearly say that the approved information does not contain it. "
         "Do not imply that an unconfigured service has verified details. For international "
@@ -931,7 +932,6 @@ def ask_nexora_ai(
         "6. Do not claim support for 100,000 users, specific uptime, encryption, API "
         "integrations, or compliance certifications unless verified in the provided context.\n"
         "7. Keep answers clear, helpful, concise, and professional.\n"
-        "8. Respond in English only, even if the customer writes in Somali or Arabic. Do not mix languages. Use clear, plain, professional English.\n"
         "9. Do not present Murabaha amounts, eligibility documents, profit rates, "
         "or processing times unless they appear in the current approved Knowledge Base. "
         "If missing, say they are not configured in the approved information.\n"
@@ -961,12 +961,6 @@ def ask_nexora_ai(
         history.pop(0)
 
     final_prompt = user_prompt
-    detected_language = detect_input_language(user_prompt)
-    if detected_language:
-        final_prompt = (
-            f"[RESPONSE LANGUAGE FOR THIS TURN: {detected_language}. Use this language only.]\n\n"
-            + final_prompt
-        )
     if ticket_id:
         final_prompt += (
             f"\n\n[SUPPORT TICKET CREATED: {ticket_id}. "

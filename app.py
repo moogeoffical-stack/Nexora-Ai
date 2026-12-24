@@ -1118,13 +1118,14 @@ roadmap_modules = [
     ),
 ]
 
-module_columns = st.columns(2)
+module_columns = st.columns(2, gap="medium")
 for module_index, (module_title, module_description, module_details) in enumerate(roadmap_modules):
     with module_columns[module_index % 2]:
-        with st.expander(module_title, expanded=False):
-            st.write(module_description)
-            st.info(module_details)
-            st.caption("🗓️ ROADMAP • PLANNED — Not active or connected yet.")
+        with st.container(border=True):
+            with st.expander(module_title, expanded=False):
+                st.markdown(f"**{module_description}**")
+                st.info(module_details, icon="🧭")
+                st.caption("🗓️ ROADMAP • PLANNED — Not active or connected yet.")
 
 
 tab_chat, tab_analytics, tab_settings = st.tabs([

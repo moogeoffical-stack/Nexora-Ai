@@ -1325,7 +1325,7 @@ with tab_analytics:
             )
             if st.session_state.get("supabase_write_verified"):
                 st.session_state.database_test_result = (
-                    "SUCCESS: Supabase accepted the test audit record."
+                    "GUUL: Supabase wuxuu aqbalay diiwaanka tijaabada."
                 )
             else:
                 st.session_state.database_test_result = (

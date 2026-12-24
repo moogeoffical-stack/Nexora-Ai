@@ -157,7 +157,7 @@ DEFAULT_COMPANY_CONTEXT = (
 
 DEFAULT_KNOWLEDGE_BASE = """
 [APPROVED INSTITUTIONAL KNOWLEDGE BASE]
-- Customer Support: Automated AI support is available through this app. Human escalation is NOT connected yet; support tickets are recorded in the current app session only.
+- Customer Support: Automated AI support is available through this app. Support tickets can be stored in the configured Supabase database. Human escalation is NOT connected unless an approved support webhook is configured.
 - Emergency Card Support: For lost or stolen ATM/Visa cards, create a support ticket when possible.
   A ticket is not proof that a card has been blocked or that a bank team has been notified.
   The customer must contact the bank's official emergency channel to block the card.
@@ -347,7 +347,6 @@ def save_ticket_to_cloud(ticket: dict[str, str]) -> tuple[bool, str]:
             params={"on_conflict": "ticket_id"},
             headers={
                 "apikey": SUPABASE_READ_KEY,
-                "Authorization": f"Bearer {SUPABASE_READ_KEY}",
                 "Content-Type": "application/json",
                 "Prefer": "resolution=ignore-duplicates,return=representation",
             },
@@ -411,7 +410,6 @@ def update_ticket_delivery(ticket_id: str, email_status: str, delivery_status: s
             params={"ticket_id": f"eq.{ticket_id}"},
             headers={
                 "apikey": SUPABASE_READ_KEY,
-                "Authorization": f"Bearer {SUPABASE_READ_KEY}",
                 "Content-Type": "application/json",
                 "Prefer": "return=minimal",
             },
@@ -430,7 +428,6 @@ def load_cloud_tickets(limit: int = 100) -> tuple[list[dict[str, Any]] | None, s
             f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
             headers={
                 "apikey": SUPABASE_READ_KEY,
-                "Authorization": f"Bearer {SUPABASE_READ_KEY}",
                 "Accept": "application/json",
             },
             params={
@@ -456,7 +453,7 @@ def check_and_create_ticket(question: str) -> str | None:
         return None
 
     ticket_id = f"NXR-{dt.datetime.now(dt.timezone.utc):%y%m%d}-{random.randint(1000, 9999)}"
-    created_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    created_at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     safe_issue = mask_sensitive_data(question)[:180]
     ticket = {
         "Ticket ID": ticket_id,
@@ -783,8 +780,8 @@ def ask_nexora_ai(
         "remittance fees of 1.5% or 2.5%.\\n"
         "3. Never claim that a bank card was blocked, a transaction reversed, a security "
         "team notified, or a human agent contacted unless a connected system confirms it.\n"
-        "4. A ticket ID means only that a ticket record was created in this app session. "
-        "It does not mean the bank was notified or that an account/card action occurred.\n"
+        "4. A ticket ID means only that a support ticket record was created. It does not "
+        "mean the bank was notified, a human agent replied, or an account/card action occurred.\n"
         "5. For a lost/stolen card or suspected unauthorized transaction, advise the "
         "customer to contact the bank's official emergency number/app immediately to "
         "block the card and report the transaction. Do not ask for PIN, password, or full card number.\n"
@@ -841,8 +838,8 @@ def ask_nexora_ai(
         )
     if ticket_id:
         final_prompt += (
-            f"\n\n[APP SESSION TICKET CREATED: {ticket_id}. "
-            "This ticket has not been sent to an external bank or operations system.]"
+            f"\n\n[SUPPORT TICKET CREATED: {ticket_id}. "
+            "This record does not prove that a bank or human support team was notified.]"
         )
     if product_context:
         final_prompt += f"\n\nVerified eBay API results:\n{product_context}"

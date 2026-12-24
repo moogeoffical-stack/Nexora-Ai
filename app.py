@@ -465,6 +465,8 @@ def check_and_create_ticket(question: str) -> str | None:
 
     saved, save_error = save_ticket_to_cloud(ticket)
     if saved:
+        # Clear any stale error from an earlier ticket attempt.
+        st.session_state.last_support_error = ""
         ticket["Status"] = "Saved to Supabase - human response not confirmed"
         sent, email_error = send_ticket_email(ticket)
         if sent:

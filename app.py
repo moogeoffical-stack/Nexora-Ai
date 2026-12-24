@@ -251,6 +251,7 @@ defaults = {
     "database_test_result": "",
     "webhook_test_result": "",
     "gmail_test_result": "",
+    "answer_feedback": {},
     "last_support_error": "",
     "show_workspace": False,
 }
@@ -1097,6 +1098,7 @@ with st.sidebar:
     )
 
     if st.button("🗑️ Reset Session / Dib u Bilow Kulanka", use_container_width=True):
+        st.session_state.answer_feedback = {}
         st.session_state.messages = [{
             "role": "assistant",
             "content": (
@@ -1204,7 +1206,7 @@ tab_chat, tab_analytics, tab_settings = st.tabs([
 
 # -------------------- TAB 1: CHAT --------------------
 with tab_chat:
-    for message in st.session_state.messages:
+    for message_index, message in enumerate(st.session_state.messages):
         with st.chat_message(
             message["role"],
             avatar="✨" if message["role"] == "assistant" else "👤",
@@ -1212,6 +1214,44 @@ with tab_chat:
             st.markdown(message["content"])
             if message.get("products"):
                 render_product_cards(message["products"])
+
+            # Capture customer feedback on AI answers without storing chat content.
+            if message["role"] == "assistant" and message_index > 0:
+                feedback_key = str(message_index)
+                existing_feedback = st.session_state.answer_feedback.get(feedback_key)
+                if existing_feedback:
+                    st.caption(
+                        "✅ Feedback recorded: "
+                        + ("Helpful" if existing_feedback == "helpful" else "Needs review")
+                    )
+                else:
+                    feedback_col1, feedback_col2 = st.columns(2)
+                    with feedback_col1:
+                        if st.button(
+                            "👍 Helpful",
+                            key=f"nexora_feedback_helpful_{message_index}",
+                            use_container_width=True,
+                        ):
+                            st.session_state.answer_feedback[feedback_key] = "helpful"
+                            save_interaction(
+                                "NEXORA AI ANSWER FEEDBACK",
+                                f"Customer marked an AI answer as helpful. Message index: {message_index}.",
+                                status="AI Feedback: Helpful",
+                            )
+                            st.rerun()
+                    with feedback_col2:
+                        if st.button(
+                            "👎 Needs review",
+                            key=f"nexora_feedback_review_{message_index}",
+                            use_container_width=True,
+                        ):
+                            st.session_state.answer_feedback[feedback_key] = "needs_review"
+                            save_interaction(
+                                "NEXORA AI ANSWER FEEDBACK",
+                                f"Customer requested review of an AI answer. Message index: {message_index}.",
+                                status="AI Feedback: Needs Review",
+                            )
+                            st.rerun()
 
 
 # -------------------- TAB 2: SECURITY, TICKETS & AUDIT LOGS --------------------

@@ -347,7 +347,7 @@ def save_ticket_to_cloud(ticket: dict[str, str]) -> tuple[bool, str]:
             headers={
                 "apikey": SUPABASE_KEY,
                 "Content-Type": "application/json",
-                "Prefer": "resolution=ignore-duplicates,return=minimal",
+                "Prefer": "return=minimal",
             },
             json={
                 "ticket_id": ticket["Ticket ID"],

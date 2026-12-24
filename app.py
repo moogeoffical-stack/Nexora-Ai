@@ -3,7 +3,10 @@ import datetime as dt
 import os
 import random
 import re
+import smtplib
+import ssl
 import time
+from email.message import EmailMessage
 from typing import Any
 
 import requests
@@ -130,6 +133,9 @@ SUPABASE_KEY = get_secret("SUPABASE_ANON_KEY") or get_secret("SUPABASE_KEY")
 # Read audit history only with a server-side secret key; never expose it in the UI.
 SUPABASE_READ_KEY = get_secret("SUPABASE_SECRET_KEY") or get_secret("SUPABASE_SERVICE_ROLE_KEY")
 SUPPORT_WEBHOOK_URL = get_secret("SUPPORT_WEBHOOK_URL")
+SMTP_EMAIL = get_secret("SMTP_EMAIL")
+SMTP_APP_PASSWORD = get_secret("SMTP_APP_PASSWORD").replace(" ", "")
+SUPPORT_ALERT_TO = get_secret("SUPPORT_ALERT_TO", "anexora046@gmail.com")
 
 if EBAY_ENV not in ("production", "sandbox"):
     EBAY_ENV = "sandbox"
@@ -329,13 +335,128 @@ def classify_support_issue(question: str) -> tuple[bool, str]:
     return False, ""
 
 
+def save_ticket_to_cloud(ticket: dict[str, str]) -> tuple[bool, str]:
+    """Insert once using a unique ticket ID; service-role key stays server-side."""
+    if not SUPABASE_URL:
+        return False, "Supabase URL is missing"
+    if not SUPABASE_READ_KEY:
+        return False, "SUPABASE_SECRET_KEY is required for private ticket storage"
+    try:
+        response = requests.post(
+            f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
+            params={"on_conflict": "ticket_id"},
+            headers={
+                "apikey": SUPABASE_READ_KEY,
+                "Authorization": f"Bearer {SUPABASE_READ_KEY}",
+                "Content-Type": "application/json",
+                "Prefer": "resolution=ignore-duplicates,return=representation",
+            },
+            json={
+                "ticket_id": ticket["Ticket ID"],
+                "created_at": ticket["Time (UTC)"],
+                "organization_name": ticket["Organization"],
+                "priority": ticket["Priority"],
+                "customer_issue": ticket["Issue"],
+                "delivery_status": "Created",
+                "email_status": "Pending",
+            },
+            timeout=15,
+        )
+        if not response.ok:
+            raise RuntimeError(
+                f"Supabase ticket API ({response.status_code}): {response.text[:300]}"
+            )
+        rows = response.json()
+        if not isinstance(rows, list) or not rows:
+            return False, "Duplicate ticket ID; no second notification sent"
+        return True, ""
+    except Exception as exc:
+        return False, str(exc)[:350]
+
+
+def send_ticket_email(ticket: dict[str, str]) -> tuple[bool, str]:
+    """Send a ticket alert using a Gmail App Password stored in Streamlit Secrets."""
+    if not SMTP_EMAIL or not SMTP_APP_PASSWORD:
+        return False, "Gmail SMTP is not configured"
+    try:
+        message = EmailMessage()
+        message["Subject"] = f"[Nexora AI] {ticket['Priority']} support ticket {ticket['Ticket ID']}"
+        message["From"] = SMTP_EMAIL
+        message["To"] = SUPPORT_ALERT_TO
+        message.set_content(
+            "Nexora AI support ticket alert\n\n"
+            f"Ticket ID: {ticket['Ticket ID']}\n"
+            f"Customer issue: {ticket['Issue']}\n"
+            f"Priority: {ticket['Priority']}\n"
+            f"Organization: {ticket['Organization']}\n"
+            f"Creation time (UTC): {ticket['Time (UTC)']}\n\n"
+            "This is an automated alert to the configured Nexora inbox. "
+            "It does not mean a bank team or human agent has been notified."
+        )
+        context = ssl.create_default_context()
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=20) as server:
+            server.login(SMTP_EMAIL, SMTP_APP_PASSWORD)
+            server.send_message(message)
+        return True, ""
+    except Exception as exc:
+        return False, str(exc)[:300]
+
+
+def update_ticket_delivery(ticket_id: str, email_status: str, delivery_status: str) -> None:
+    if not SUPABASE_URL or not SUPABASE_READ_KEY:
+        return
+    try:
+        requests.patch(
+            f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
+            params={"ticket_id": f"eq.{ticket_id}"},
+            headers={
+                "apikey": SUPABASE_READ_KEY,
+                "Authorization": f"Bearer {SUPABASE_READ_KEY}",
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal",
+            },
+            json={"email_status": email_status, "delivery_status": delivery_status},
+            timeout=15,
+        )
+    except Exception:
+        pass
+
+
+def load_cloud_tickets(limit: int = 100) -> tuple[list[dict[str, Any]] | None, str]:
+    if not SUPABASE_URL or not SUPABASE_READ_KEY:
+        return None, "Cloud tickets waxay u baahan yihiin SUPABASE_SECRET_KEY."
+    try:
+        response = requests.get(
+            f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
+            headers={
+                "apikey": SUPABASE_READ_KEY,
+                "Authorization": f"Bearer {SUPABASE_READ_KEY}",
+                "Accept": "application/json",
+            },
+            params={
+                "select": "ticket_id,created_at,organization_name,priority,customer_issue,delivery_status,email_status",
+                "order": "created_at.desc",
+                "limit": str(min(max(int(limit), 1), 200)),
+            },
+            timeout=15,
+        )
+        if not response.ok:
+            raise RuntimeError(f"Supabase tickets ({response.status_code}): {response.text[:300]}")
+        rows = response.json()
+        if not isinstance(rows, list):
+            raise RuntimeError("Supabase wuxuu soo celiyay xog tickets aan la filayn.")
+        return rows, ""
+    except Exception as exc:
+        return None, str(exc)[:400]
+
+
 def check_and_create_ticket(question: str) -> str | None:
     should_create, priority = classify_support_issue(question)
     if not should_create:
         return None
 
     ticket_id = f"NXR-{dt.datetime.now(dt.timezone.utc):%y%m%d}-{random.randint(1000, 9999)}"
-    created_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M")
+    created_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     safe_issue = mask_sensitive_data(question)[:180]
     ticket = {
         "Ticket ID": ticket_id,
@@ -343,38 +464,54 @@ def check_and_create_ticket(question: str) -> str | None:
         "Organization": st.session_state.company_name,
         "Priority": priority,
         "Issue": safe_issue,
-        "Status": "Session only - SUPPORT_WEBHOOK_URL not configured",
+        "Status": "Session only - persistent storage not configured",
+        "Email Alert": "Not sent",
     }
 
-    # Optional real handoff: an HTTPS webhook must be configured by the app owner.
-    # A successful webhook response confirms receipt by the endpoint, not a human reply.
-    if SUPPORT_WEBHOOK_URL:
-        if not SUPPORT_WEBHOOK_URL.lower().startswith("https://"):
-            ticket["Status"] = "Session only - support webhook must use HTTPS"
-            st.session_state.last_support_error = "SUPPORT_WEBHOOK_URL must start with https://"
+    saved, save_error = save_ticket_to_cloud(ticket)
+    if saved:
+        ticket["Status"] = "Saved to Supabase - human response not confirmed"
+        sent, email_error = send_ticket_email(ticket)
+        if sent:
+            ticket["Email Alert"] = f"Sent to {SUPPORT_ALERT_TO}"
+            update_ticket_delivery(
+                ticket_id, "Sent", "Email alert sent - human response not confirmed"
+            )
         else:
-            try:
-                response = requests.post(
-                    SUPPORT_WEBHOOK_URL,
-                    json={
-                        "ticket_id": ticket_id,
-                        "created_at_utc": created_at,
-                        "organization": st.session_state.company_name,
-                        "priority": priority,
-                        "issue": safe_issue,
-                    },
-                    timeout=10,
-                )
-                response.raise_for_status()
-                ticket["Status"] = "Webhook accepted - human response not confirmed"
-                st.session_state.last_support_error = ""
-            except Exception as exc:
-                ticket["Status"] = "Session only - webhook delivery failed"
-                st.session_state.last_support_error = str(exc)[:300]
+            ticket["Email Alert"] = f"Not sent: {email_error}"
+            update_ticket_delivery(ticket_id, "Failed", "Saved to Supabase - email alert failed")
+            st.session_state.last_support_error = email_error
+        # Optional webhook is retained only as an explicitly configured external handoff.
+        if SUPPORT_WEBHOOK_URL:
+            if not SUPPORT_WEBHOOK_URL.lower().startswith("https://"):
+                st.session_state.last_support_error = "SUPPORT_WEBHOOK_URL must use HTTPS"
+            else:
+                try:
+                    hook_response = requests.post(
+                        SUPPORT_WEBHOOK_URL,
+                        json={
+                            "ticket_id": ticket_id,
+                            "created_at_utc": created_at,
+                            "organization": st.session_state.company_name,
+                            "priority": priority,
+                            "issue": safe_issue,
+                        },
+                        timeout=10,
+                    )
+                    hook_response.raise_for_status()
+                    ticket["Status"] = "Webhook accepted - human response not confirmed"
+                    update_ticket_delivery(
+                        ticket_id, "Sent" if sent else "Failed",
+                        "Webhook accepted - human response not confirmed"
+                    )
+                except Exception as exc:
+                    st.session_state.last_support_error = str(exc)[:300]
+    else:
+        ticket["Status"] = f"Session only - {save_error}"
+        st.session_state.last_support_error = save_error
 
     st.session_state.support_tickets.insert(0, ticket)
     return ticket_id
-
 
 def save_interaction(question: str, answer: str, status: str = "Resolved") -> None:
     safe_q = mask_sensitive_data(question)

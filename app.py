@@ -1084,6 +1084,10 @@ tab_chat, tab_analytics, tab_settings = st.tabs([
 ])
 
 
+# STRATEGIC INTELLIGENCE CENTER (ROADMAP DISPLAY ONLY)
+# Displayed near the top of the workspace, before the chat conversation.
+# These are planned capabilities, not active production features.
+
 # -------------------- TAB 1: CHAT --------------------
 with tab_chat:
     for message in st.session_state.messages:
@@ -1242,9 +1246,6 @@ with tab_settings:
 
 
 # ============================================================
-# STRATEGIC INTELLIGENCE CENTER (ROADMAP DISPLAY ONLY)
-# Kept below the main workspace so the assistant remains prominent.
-# These are planned capabilities, not active production features.
 # ============================================================
 with st.expander("✨ Strategic Intelligence Center · 6 Future Capabilities", expanded=False):
     st.caption(

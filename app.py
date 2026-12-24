@@ -298,7 +298,8 @@ def build_security_notice(language: str | None) -> str:
         )
     return (
         "**Security Notice:** Nexora AI's protection system blocked your request. "
-        "Confidential information and system keys cannot be shared."    )
+        "Confidential information and system keys cannot be shared."
+    )
 
 
 def mask_sensitive_data(text: str) -> str:
@@ -597,7 +598,8 @@ def load_cloud_audit_logs(limit: int = 100) -> tuple[list[dict[str, Any]] | None
 
 
 # ============================================================
-# 6. EBAY COMMERCE ENGINE# ============================================================
+# 6. EBAY COMMERCE ENGINE
+# ============================================================
 def ebay_api_base() -> str:
     return (
         "https://api.sandbox.ebay.com"
@@ -896,7 +898,8 @@ def render_product_cards(products: list[dict]) -> None:
     cols = st.columns(min(len(products), 2))
     for idx, product in enumerate(products):
         with cols[idx % 2]:
-            with st.container(border=True):                image_col, info_col = st.columns([1, 2.2])
+            with st.container(border=True):
+                image_col, info_col = st.columns([1, 2.2])
                 with image_col:
                     if product.get("image"):
                         st.image(product["image"], use_container_width=True)

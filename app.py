@@ -348,7 +348,7 @@ def save_ticket_to_cloud(ticket: dict[str, str]) -> tuple[bool, str]:
             headers={
                 "apikey": SUPABASE_KEY,
                 "Content-Type": "application/json",
-                "Prefer": "resolution=ignore-duplicates,return=representation",
+                "Prefer": "resolution=ignore-duplicates,return=minimal",
             },
             json={
                 "ticket_id": ticket["Ticket ID"],
@@ -365,9 +365,7 @@ def save_ticket_to_cloud(ticket: dict[str, str]) -> tuple[bool, str]:
             raise RuntimeError(
                 f"Supabase ticket API ({response.status_code}): {response.text[:300]}"
             )
-        rows = response.json()
-        if not isinstance(rows, list) or not rows:
-            return False, "Duplicate ticket ID; no second notification sent"
+        # Minimal response avoids requiring SELECT permission for the public anon role.
         return True, ""
     except Exception as exc:
         return False, str(exc)[:350]

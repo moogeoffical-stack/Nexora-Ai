@@ -989,14 +989,17 @@ if not st.session_state.get("show_workspace", False):
         ("🛡️", "Security Controls", "Input safeguards and sensitive-data masking for logs."),
         ("🎫", "Support Workflows", "Create support tickets and connect approved handoff services."),
     ]
-    for feature_col, feature in zip(feature_cols, landing_features):
+    for feature_index, (feature_col, feature) in enumerate(zip(feature_cols, landing_features)):
         with feature_col:
-            st.markdown(
-                f'<div class="landing-card"><div style="font-size:23px;margin-bottom:12px">{feature[0]}</div>'
-                f'<div class="landing-card-title">{feature[1]}</div>'
-                f'<div class="landing-card-copy">{feature[2]}</div></div>',
-                unsafe_allow_html=True,
-            )
+            with st.container(border=True):
+                if st.button(
+                    f"{feature[0]}  {feature[1]}",
+                    key=f"landing_feature_{feature_index}",
+                    use_container_width=True,
+                    on_click=open_nexora_workspace,
+                ):
+                    pass
+                st.caption(feature[2])
 
     st.markdown(
         '<div class="landing-footnote">Nexora AI · Enterprise customer-support platform · '

@@ -9,6 +9,8 @@ import uuid
 from email.message import EmailMessage
 from typing import Any
 
+from intelligence_center import render_intelligence_center
+
 import requests
 import streamlit as st
 from google import genai
@@ -1179,54 +1181,16 @@ st.markdown(
 )
 
 # ============================================================
+# 9A. STRATEGIC INTELLIGENCE CENTER — SIX MVP WORKSPACES
 # ============================================================
-st.markdown("## ✨ Strategic Intelligence Center · 6 Future Capabilities")
-st.caption(
-    "Explore each planned capability by selecting its title. "
-    "These capabilities will be activated only after development, testing, and required integrations and approvals."
+render_intelligence_center(
+    st=st,
+    session_state=st.session_state,
+    knowledge_base=st.session_state.knowledge_base,
+    supabase_configured=supabase_client,
+    webhook_configured=bool(SUPPORT_WEBHOOK_URL),
+    gmail_configured=bool(SMTP_EMAIL and SMTP_APP_PASSWORD),
 )
-
-roadmap_modules = [
-    (
-        "🤖 Intelligent AI Agents",
-        "Pre-approved intelligent workflows for the organization.",
-        "Planned examples: guided customer-service workflows, approved task routing, and controlled assistance for staff. Every action would require institution-defined permissions and safeguards.",
-    ),
-    (
-        "🛡️ Fraud & Cybersecurity Intelligence",
-        "Detecting risk signals and security alerts.",
-        "Planned examples: highlighting unusual activity patterns, prioritizing security alerts, and helping authorized teams review potential risks. It will not independently block accounts or transactions.",
-    ),
-    (
-        "🏦 Banking Intelligence",
-        "AI capabilities for banking services and processes.",
-        "Planned examples: answering approved banking-policy questions, explaining products, and guiding customers through service processes using institution-approved information.",
-    ),
-    (
-        "👥 Customer Intelligence",
-        "Understanding customer needs and personalizing service.",
-        "Planned examples: identifying common support needs and tailoring approved information to customer requests, subject to privacy rules and authorized data access.",
-    ),
-    (
-        "⚖️ Compliance & Governance",
-        "AI governance, data protection, and regulatory alignment.",
-        "Planned examples: policy checks, audit support, access controls, and review workflows aligned with the institution's approved compliance requirements.",
-    ),
-    (
-        "📈 Predictive Analytics",
-        "Analysis and forecasts based on verified data.",
-        "Planned examples: trend summaries and forecasts from verified, authorized datasets, with assumptions and limitations clearly disclosed.",
-    ),
-]
-
-module_columns = st.columns(2, gap="medium")
-for module_index, (module_title, module_description, module_details) in enumerate(roadmap_modules):
-    with module_columns[module_index % 2]:
-        with st.container(border=True):
-            with st.expander(module_title, expanded=False):
-                st.markdown(f"**{module_description}**")
-                st.info(module_details, icon="🧭")
-                st.caption("🗓️ ROADMAP • PLANNED — Not active or connected yet.")
 
 
 tab_chat, tab_analytics, tab_settings = st.tabs([
@@ -1235,10 +1199,6 @@ tab_chat, tab_analytics, tab_settings = st.tabs([
     "🏢 Institution Settings & KB",
 ])
 
-
-# STRATEGIC INTELLIGENCE CENTER (ROADMAP DISPLAY ONLY)
-# Displayed near the top of the workspace, before the chat conversation.
-# These are planned capabilities, not active production features.
 
 # -------------------- TAB 1: CHAT --------------------
 with tab_chat:

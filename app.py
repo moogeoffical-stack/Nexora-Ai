@@ -1079,28 +1079,52 @@ st.markdown(
 
 # ============================================================
 # ============================================================
-with st.expander("✨ Strategic Intelligence Center · 6 Future Capabilities", expanded=False):
-    st.caption(
-        "These six capabilities are part of the Nexora AI development roadmap. "
-        "Each will be activated after development, testing, and the required integrations and approvals."
-    )
+st.markdown("## ✨ Strategic Intelligence Center · 6 Future Capabilities")
+st.caption(
+    "Explore each planned capability by selecting its title. "
+    "These capabilities will be activated only after development, testing, and required integrations and approvals."
+)
 
-    roadmap_modules = [
-        ("🤖 Intelligent AI Agents", "Pre-approved intelligent workflows for the organization."),
-        ("🛡️ Fraud & Cybersecurity Intelligence", "Detecting risk signals and security alerts."),
-        ("🏦 Banking Intelligence", "AI capabilities for banking services and processes."),
-        ("👥 Customer Intelligence", "Understanding customer needs and personalizing service."),
-        ("⚖️ Compliance & Governance", "AI governance, data protection, and regulatory alignment."),
-        ("📈 Predictive Analytics", "Analysis and forecasts based on verified data."),
-    ]
+roadmap_modules = [
+    (
+        "🤖 Intelligent AI Agents",
+        "Pre-approved intelligent workflows for the organization.",
+        "Planned examples: guided customer-service workflows, approved task routing, and controlled assistance for staff. Every action would require institution-defined permissions and safeguards.",
+    ),
+    (
+        "🛡️ Fraud & Cybersecurity Intelligence",
+        "Detecting risk signals and security alerts.",
+        "Planned examples: highlighting unusual activity patterns, prioritizing security alerts, and helping authorized teams review potential risks. It will not independently block accounts or transactions.",
+    ),
+    (
+        "🏦 Banking Intelligence",
+        "AI capabilities for banking services and processes.",
+        "Planned examples: answering approved banking-policy questions, explaining products, and guiding customers through service processes using institution-approved information.",
+    ),
+    (
+        "👥 Customer Intelligence",
+        "Understanding customer needs and personalizing service.",
+        "Planned examples: identifying common support needs and tailoring approved information to customer requests, subject to privacy rules and authorized data access.",
+    ),
+    (
+        "⚖️ Compliance & Governance",
+        "AI governance, data protection, and regulatory alignment.",
+        "Planned examples: policy checks, audit support, access controls, and review workflows aligned with the institution's approved compliance requirements.",
+    ),
+    (
+        "📈 Predictive Analytics",
+        "Analysis and forecasts based on verified data.",
+        "Planned examples: trend summaries and forecasts from verified, authorized datasets, with assumptions and limitations clearly disclosed.",
+    ),
+]
 
-    module_columns = st.columns(2)
-    for module_index, (module_title, module_description) in enumerate(roadmap_modules):
-        with module_columns[module_index % 2]:
-            with st.container(border=True):
-                st.markdown(f"**{module_title}**")
-                st.caption(module_description)
-                st.caption("🗓️ ROADMAP • PLANNED")
+module_columns = st.columns(2)
+for module_index, (module_title, module_description, module_details) in enumerate(roadmap_modules):
+    with module_columns[module_index % 2]:
+        with st.expander(module_title, expanded=False):
+            st.write(module_description)
+            st.info(module_details)
+            st.caption("🗓️ ROADMAP • PLANNED — Not active or connected yet.")
 
 
 tab_chat, tab_analytics, tab_settings = st.tabs([

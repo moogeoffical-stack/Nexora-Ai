@@ -230,7 +230,7 @@ if not st.session_state.messages:
         "role": "assistant",
         "content": (
             f"Welcome to **{st.session_state.company_name}** powered by **Nexora AI** ✨\n\n"
-            "How can I assist you today? / Sideen kuu caawin karaa maanta? Ask a business or banking question in Somali or English / Weydii su'aal ganacsi ama bangi oo Af-Soomaali ama English ah, report an issue / soo sheeg dhibaato, or search eBay products / ama ka raadi alaab eBay."
+            "How can I assist you today? Ask a business or banking question in Somali or English, report an issue, or search eBay products."
         ),
         "products": [],
     }]
@@ -921,7 +921,7 @@ with st.sidebar:
     st.caption("ENTERPRISE & BANKING AI SUITE")
     st.divider()
 
-    st.subheader("⚡ Quick Demos / Tijaabooyin Degdeg ah")
+    st.subheader("⚡ Quick Demos")
     if st.button("🏦 Murabaha Requirements / Shuruudaha Murabaha (KB)", use_container_width=True):
         quick_prompt = "Iiga warran shuruudaha Murabaha iyo inta lacag la qaadan karo?"
     if st.button("🚨 Lost Card / Kaar Lumay (Support Ticket / Tigidh Taageero)", use_container_width=True):
@@ -980,16 +980,16 @@ st.markdown(
     <div class="nexora-hero">
       <div class="nexora-badge">● ENTERPRISE GRADE • DEPLOYMENT INTEGRATION REQUIRED</div>
       <div class="nexora-title">✨ {st.session_state.company_name}</div>
-      <div class="nexora-subtitle">AI Customer Support / Taageerada Macaamiisha • Multilingual Assistance / Adeeg Luqado Badan • Optional eBay Demo / Tijaabada eBay (Ikhtiyaari)</div>
+      <div class="nexora-subtitle">AI Customer Support • Multilingual Assistance • Optional eBay Demo</div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
 tab_chat, tab_analytics, tab_settings = st.tabs([
-    "💬 AI Assistant & Commerce / Kaaliyaha AI iyo Ganacsiga",
-    "📊 Security, Tickets & Logs / Amniga, Tigidhada iyo Diiwaannada",
-    "🏢 Institution Settings & KB / Dejinta Hay'adda iyo Kaydka Aqoonta",
+    "💬 AI Assistant & Commerce",
+    "📊 Security, Tickets & Logs",
+    "🏢 Institution Settings & KB",
 ])
 
 
@@ -1007,7 +1007,7 @@ with tab_chat:
 
 # -------------------- TAB 2: SECURITY, TICKETS & AUDIT LOGS --------------------
 with tab_analytics:
-    st.subheader("📊 Security, Tickets & Interaction Analytics / Amniga, Tigidhada iyo Falanqaynta Isdhexgalka")
+    st.subheader("📊 Security, Tickets & Interaction Analytics")
 
     # Cloud audit history includes security-block markers; the count below is
     # explicitly limited to the latest 100 records loaded for this dashboard.
@@ -1052,7 +1052,7 @@ with tab_analytics:
     )
 
     st.divider()
-    st.markdown("### 🎫 Support Tickets / Tigidhada Taageerada")
+    st.markdown("### 🎫 Support Tickets")
     cloud_tickets, cloud_tickets_error = load_cloud_tickets(limit=100)
     if cloud_tickets is not None:
         if cloud_tickets:
@@ -1067,7 +1067,7 @@ with tab_analytics:
             st.dataframe(st.session_state.support_tickets, use_container_width=True)
 
     st.divider()
-    st.markdown("### 📝 Audit Logs / Diiwaannada Hubinta")
+    st.markdown("### 📝 Audit Logs")
     st.caption("Cloud history: Supabase records (up to 100 latest entries).")
 
     if cloud_logs is not None:
@@ -1090,7 +1090,7 @@ with tab_analytics:
 
 # -------------------- TAB 3: INSTITUTION SETTINGS & KNOWLEDGE BASE --------------------
 with tab_settings:
-    st.subheader("🏢 White-Label Institution & Knowledge Base / Hay'ad iyo Kaydka Aqoonta")
+    st.subheader("🏢 White-Label Institution & Knowledge Base")
     st.caption(
         "Halkan ka beddel magaca shirkadda iyo xogta rasmiga ah. "
         "Ha gelin xog sir ah oo macaamiil ah."
@@ -1107,24 +1107,24 @@ with tab_settings:
 
     with st.form("institution_form"):
         new_name = st.text_input(
-            "Organization / Bank Name — Magaca Shirkadda ama Bangiga",
+            "Organization / Bank Name",
 
             value=st.session_state.company_name,
         )
         new_context = st.text_area(
-            "AI Behavior & Security Policy — Hab-dhaqanka AI iyo Siyaasadda Amniga",
+            "AI Behavior & Security Policy",
 
             value=st.session_state.company_context,
             height=100,
         )
         new_kb = st.text_area(
-            "Approved Knowledge Base (Products, Murabaha, Fees, Branches) — Xogta Rasmiga ah ee La Ansixiyey",
+            "Approved Knowledge Base (Products, Murabaha, Fees, Branches)",
 
             value=st.session_state.knowledge_base,
             height=200,
         )
         if st.form_submit_button(
-            "💾 Save Institution Profile / Kaydi Xogta Hay'adda",
+            "💾 Save Institution Profile",
 
             type="primary",
             use_container_width=True,
@@ -1155,20 +1155,19 @@ with tab_settings:
 # Kept below the main workspace so the assistant remains prominent.
 # These are planned capabilities, not active production features.
 # ============================================================
-with st.expander("✨ Strategic Intelligence Center / Xarunta Awoodaha Mustaqbalka · 6 Capabilities", expanded=False):
+with st.expander("✨ Strategic Intelligence Center · 6 Future Capabilities", expanded=False):
     st.caption(
-        "These six capabilities are part of the Nexora AI development roadmap. / Lixdan awoodood waa qorshaha horumarinta Nexora AI. "
-        "Each will be activated after development, testing, and the required integrations and approvals. / Mid kasta waxaa la hawlgelin doonaa marka la dhiso, la tijaabiyo, "
-        "lana helo isku-xirro iyo oggolaansho ku habboon."
+        "These six capabilities are part of the Nexora AI development roadmap. "
+        "Each will be activated after development, testing, and the required integrations and approvals."
     )
 
     roadmap_modules = [
-        ("🤖 Intelligent AI Agents / Wakiillo AI oo Caqli leh", "Pre-approved intelligent workflows for the organization. / Hawlo caqli leh oo ay shirkaddu horay u ansixisay."),
-        ("🛡️ Fraud & Cybersecurity Intelligence / Sirdoonka Khiyaanada iyo Amniga", "Detecting risk signals and security alerts. / Ogaanshaha calaamadaha khatarta iyo digniinaha amniga."),
-        ("🏦 Banking Intelligence / Sirdoonka Bangiyada", "AI capabilities for banking services and processes. / Awoodaha AI ee adeegyada iyo habraacyada bangiyada."),
-        ("👥 Customer Intelligence / Fahamka Macaamiisha", "Understanding customer needs and personalizing service. / Fahamka baahida macaamiisha iyo adeeg ku habboon."),
-        ("⚖️ Compliance & Governance / U Hoggaansanaanta iyo Maamulka", "AI governance, data protection, and regulatory alignment. / Maamulka AI, ilaalinta xogta iyo raacista xeerarka."),
-        ("📈 Predictive Analytics / Falanqaynta Saadaasha", "Analysis and forecasts based on verified data. / Falanqayn iyo saadaalin ku salaysan xog la xaqiijiyey."),
+        ("🤖 Intelligent AI Agents", "Pre-approved intelligent workflows for the organization."),
+        ("🛡️ Fraud & Cybersecurity Intelligence", "Detecting risk signals and security alerts."),
+        ("🏦 Banking Intelligence", "AI capabilities for banking services and processes."),
+        ("👥 Customer Intelligence", "Understanding customer needs and personalizing service."),
+        ("⚖️ Compliance & Governance", "AI governance, data protection, and regulatory alignment."),
+        ("📈 Predictive Analytics", "Analysis and forecasts based on verified data."),
     ]
 
     module_columns = st.columns(2)
@@ -1177,13 +1176,13 @@ with st.expander("✨ Strategic Intelligence Center / Xarunta Awoodaha Mustaqbal
             with st.container(border=True):
                 st.markdown(f"**{module_title}**")
                 st.caption(module_description)
-                st.caption("🗓️ ROADMAP • PLANNED / QORSHE • WELI LAMA HAWLGELIN")
+                st.caption("🗓️ ROADMAP • PLANNED")
 
 # ============================================================
 # 10. CHAT INPUT & EXECUTION PIPELINE
 # ============================================================
 user_input = st.chat_input(
-    f"Message {st.session_state.company_name} / Farriin u dir ama search eBay / ka raadi eBay..."
+    f"Message {st.session_state.company_name} or search eBay..."
 )
 prompt = quick_prompt or user_input
 

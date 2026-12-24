@@ -336,17 +336,17 @@ def classify_support_issue(question: str) -> tuple[bool, str]:
 
 
 def save_ticket_to_cloud(ticket: dict[str, str]) -> tuple[bool, str]:
-    """Insert once using a unique ticket ID; service-role key stays server-side."""
+    """Insert a ticket with the public key; Supabase RLS controls this insert."""
     if not SUPABASE_URL:
         return False, "Supabase URL is missing"
-    if not SUPABASE_READ_KEY:
-        return False, "SUPABASE_SECRET_KEY is required for private ticket storage"
+    if not SUPABASE_KEY:
+        return False, "SUPABASE_ANON_KEY (or SUPABASE_KEY) is missing"
     try:
         response = requests.post(
             f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
             params={"on_conflict": "ticket_id"},
             headers={
-                "apikey": SUPABASE_READ_KEY,
+                "apikey": SUPABASE_KEY,
                 "Content-Type": "application/json",
                 "Prefer": "resolution=ignore-duplicates,return=representation",
             },

@@ -327,6 +327,40 @@ def detect_input_language(text: str) -> str | None:
     return "English"
 
 
+def build_user_error_message(user_text: str, quota: bool = False) -> str:
+    """Return a customer-safe error message in the language of the latest user message."""
+    language = detect_input_language(user_text)
+    if language == "Somali":
+        if quota:
+            return (
+                "Xadka codsiyada Gemini API ayaa hadda la gaaray. Fadlan wax yar sug "
+                "ama hubi xadka isticmaalka Google AI Studio."
+            )
+        return (
+            "Cilad farsamo ayaa dhacday. Fadlan mar kale isku day. "
+            "Haddii ay sii socoto, maamulka ha hubiyo App Logs."
+        )
+    if language == "Arabic":
+        if quota:
+            return (
+                "تم الوصول إلى حد طلبات Gemini API حالياً. يرجى الانتظار قليلاً "
+                "أو مراجعة حدود الاستخدام في Google AI Studio."
+            )
+        return (
+            "حدث خطأ تقني. يرجى المحاولة مرة أخرى. "
+            "إذا استمرت المشكلة، يُرجى مراجعة سجلات التطبيق."
+        )
+    if quota:
+        return (
+            "The Gemini API request limit has been reached. Please wait a little "
+            "or check the usage limits in Google AI Studio."
+        )
+    return (
+        "A technical error occurred. Please try again. "
+        "If the problem continues, ask the administrator to check App Logs."
+    )
+
+
 def build_security_notice(language: str | None) -> str:
     if language == "Somali":
         return (
@@ -904,16 +938,31 @@ def ask_nexora_ai(
         f"APPROVED KNOWLEDGE BASE:\n{st.session_state.knowledge_base}\n\n"
         "STRICT ENTERPRISE RULES:\n"
         "1. GLOBAL MULTILINGUAL SUPPORT: Identify the language or languages used in "
-        "the latest user message and reply naturally in the same language. Support 100+ "
-        "languages and additional languages to the extent supported by the underlying AI "
-        "model; never claim that every language is guaranteed or equally accurate. Do not "
-        "restrict customers to Somali, English, or Arabic. The user may switch languages "
-        "at any turn or combine languages in one message; follow their latest message. "
-        "Do not add unsolicited translations or switch to English unless requested. "
+        "the latest user message and reply naturally in that language. An explicit request "
+        "for an output language or a language such as 'English only' overrides the input "
+        "language and must be followed. Support languages to the extent supported by the "
+        "underlying AI model; never claim that every language is guaranteed or equally accurate. "
+        "Do not restrict customers to Somali, English, or Arabic. The user may switch languages "
+        "at any turn or combine languages in one message; follow their latest instruction. "
+        "Do not add unsolicited translations or switch languages unless requested. "
         "Preserve meaning, tone, names, and cultural context. If the language is unclear, "
         "ask briefly which language the customer prefers. Use a natural greeting in the "
-        "language of the reply.\\n"
-        "2. Answer institutional questions only from the CURRENT approved Knowledge Base. If a "
+        "requested language.\\n"
+        "2. NEXORA PLATFORM CAPABILITIES (NOT INSTITUTIONAL POLICY): If asked what Nexora AI "
+        "or its Strategic Intelligence Center contains, explain these six bounded MVP workspaces: "
+        "(1) AI Agents — prepares controlled workflow plans only; "
+        "(2) Fraud & Cybersecurity — manually reviews user-entered text for configured risk signals, "
+        "not live fraud detection; "
+        "(3) Banking Intelligence — searches only the institution-approved Knowledge Base, "
+        "not live balances or transactions; "
+        "(4) Customer Intelligence — summarizes current-session support patterns only, "
+        "not cross-session identity profiling; "
+        "(5) Compliance & Governance — shows a configuration checklist, not legal advice, "
+        "certification, or a compliance audit; "
+        "(6) Predictive Analytics — shows descriptive session trends, not a trained forecasting model. "
+        "These are Nexora platform features and must never be presented as approved bank products, "
+        "bank policies, or live integrations.\\n"
+        "3. Answer institutional questions only from the CURRENT approved Knowledge Base. If a "
         "fact is missing, clearly say that the approved information does not contain it. "
         "Do not imply that an unconfigured service has verified details. For international "
         "remittance, state that approved fees, exchange rates, and destination charges are "
@@ -1550,16 +1599,10 @@ if prompt:
         except Exception as exc:
             error_text = str(exc)
             st.session_state.last_app_error = error_text
-            if "429" in error_text or "quota" in error_text.lower():
-                error_message = (
-                    "The Gemini API quota is currently limited. Please wait or check "
-                    "Google AI Studio quota iyo billing settings."
-                )
+            if "429" in error_text or "quota" in error_text.lower() or "RESOURCE_EXHAUSTED" in error_text:
+                error_message = build_user_error_message(prompt, quota=True)
             else:
-                error_message = (
-                    "A technical error occurred. Please try again. "
-                    "Haddii ay sii socoto, hubi App Logs."
-                )
+                error_message = build_user_error_message(prompt, quota=False)
 
             st.session_state.messages.append({
                 "role": "assistant",

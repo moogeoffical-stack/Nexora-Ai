@@ -50,6 +50,19 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
     )
     active_text = negation.sub(" ", text)
 
+    somali_account_threat = bool(re.search(
+        r"\bakoont\w*.{0,55}\b(?:xirm\w*|xidh\w*)\b|"
+        r"\b(?:xirm\w*|xidh\w*).{0,45}\bakoont\w*\b",
+        active_text,
+        re.IGNORECASE,
+    ))
+    somali_link_pressure = bool(re.search(
+        r"\b(?:guji\w*|riix\w*).{0,30}\blink\w*\b|"
+        r"\blink\w*.{0,30}\b(?:guji\w*|riix\w*)\b",
+        active_text,
+        re.IGNORECASE,
+    ))
+
     credential_request = re.search(
         r"\b(?:ask(?:s|ed|ing)?(?:\s+me)?\s+for|request(?:s|ed|ing)?|"
         r"enter|provide|share|send|type|submit|reveal|confirm|"
@@ -75,7 +88,7 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
             r"\b(?:click this link|account suspended|verify your account|"
             r"bank security team|phishing|pretending to be your bank|"
             r"guji(?:yo)? link|xaqiiji akoon(?:kaaga)?|iska dhigaya bangiga)\b", active_text
-        ))),
+        ) or (somali_account_threat and somali_link_pressure))),
         ("Bank-detail change request", bool(re.search(
             r"\b(?:update|change|confirm|replace|verify)\s+(?:my\s+|your\s+|the\s+)?"
             r"(?:bank|banking|account|payment)\s+(?:account\s+)?details\b|"

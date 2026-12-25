@@ -131,6 +131,173 @@ st.markdown(
     .landing-card-title {color:#f8fafc; font-weight:750; font-size:15px; margin-bottom:7px;}
     .landing-card-copy {color:#aebbd0; font-size:13px; line-height:1.55;}
     .landing-footnote {color:#94a3b8; font-size:12px; text-align:center; margin-top:20px;}
+
+    /* Nexora visual refresh: premium navy, indigo and restrained gold accents. */
+    :root {
+        color-scheme: dark;
+        --nx-border: rgba(148, 163, 184, .20);
+        --nx-glass: rgba(15, 23, 42, .78);
+        --nx-indigo: #818cf8;
+        --nx-gold: #f3c969;
+    }
+    .block-container {
+        max-width: 1280px;
+        padding-left: clamp(1rem, 3vw, 2.4rem);
+        padding-right: clamp(1rem, 3vw, 2.4rem);
+    }
+    [data-testid="stHeader"] {
+        background: rgba(6, 9, 19, .72);
+        backdrop-filter: blur(14px);
+    }
+    [data-testid="stSidebar"] {
+        background:
+            radial-gradient(ellipse at 15% 0%, rgba(79,70,229,.18), transparent 45%),
+            linear-gradient(180deg, #101a31 0%, #080d19 100%);
+        border-right: 1px solid rgba(129,140,248,.22);
+    }
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+        color: #cbd5e1;
+    }
+    h1, h2, h3 {
+        letter-spacing: -.035em;
+        color: #f8fafc;
+    }
+    h2, h3 { font-weight: 760; }
+    [data-testid="stMetric"] {
+        background: linear-gradient(145deg, rgba(30,41,59,.94), rgba(15,23,42,.82));
+        border: 1px solid var(--nx-border);
+        border-top: 2px solid rgba(129,140,248,.55);
+        border-radius: 17px;
+        padding: 16px 17px;
+        box-shadow: 0 12px 28px rgba(0,0,0,.16);
+        transition: transform .18s ease, border-color .18s ease;
+    }
+    [data-testid="stMetric"]:hover {
+        transform: translateY(-2px);
+        border-color: rgba(129,140,248,.48);
+    }
+    [data-testid="stMetricLabel"] {
+        color: #aebbd0;
+        font-size: .82rem;
+        font-weight: 650;
+    }
+    [data-testid="stMetricValue"] {
+        color: #fff;
+        font-weight: 800;
+        letter-spacing: -.04em;
+    }
+    [data-testid="stTabs"] [role="tablist"] {
+        gap: 7px;
+        border-bottom: 1px solid rgba(148,163,184,.18);
+    }
+    [data-testid="stTabs"] button[role="tab"] {
+        border-radius: 11px 11px 0 0;
+        padding: .7rem 1rem;
+        color: #aebbd0;
+        font-weight: 650;
+    }
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+        color: #fff;
+        background: rgba(79,70,229,.16);
+        border-bottom: 2px solid var(--nx-indigo);
+    }
+    .stButton button, .stFormSubmitButton button, [data-testid="stDownloadButton"] button {
+        border: 1px solid rgba(148,163,184,.24);
+        border-radius: 12px;
+        min-height: 2.65rem;
+        font-weight: 700;
+        transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+    }
+    .stButton button:hover, .stFormSubmitButton button:hover,
+    [data-testid="stDownloadButton"] button:hover {
+        transform: translateY(-1px);
+        border-color: rgba(165,180,252,.65);
+        box-shadow: 0 8px 22px rgba(79,70,229,.18);
+    }
+    .stButton button[kind="primary"], .stFormSubmitButton button[kind="primary"] {
+        color: #fff;
+        background: linear-gradient(105deg, #4f46e5 0%, #6d5ce7 58%, #8b5cf6 100%);
+        border: 1px solid rgba(165,180,252,.34);
+        box-shadow: 0 8px 22px rgba(79,70,229,.20);
+    }
+    [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea,
+    [data-testid="stSelectbox"] div[data-baseweb="select"],
+    [data-testid="stNumberInput"] input {
+        background: rgba(8,15,29,.78);
+        border-color: rgba(148,163,184,.28);
+        border-radius: 11px;
+    }
+    [data-testid="stTextInput"] input:focus, [data-testid="stTextArea"] textarea:focus {
+        border-color: #818cf8;
+        box-shadow: 0 0 0 2px rgba(129,140,248,.15);
+    }
+    [data-testid="stChatMessage"] {
+        background: linear-gradient(145deg, rgba(20,31,53,.92), rgba(12,20,36,.92));
+        border: 1px solid rgba(129,140,248,.22);
+        border-radius: 18px;
+        box-shadow: 0 8px 24px rgba(0,0,0,.13);
+    }
+    [data-testid="stChatInput"] {
+        border: 1px solid rgba(129,140,248,.36);
+        border-radius: 16px;
+        background: rgba(10,16,30,.94);
+        box-shadow: 0 10px 30px rgba(0,0,0,.22);
+    }
+    [data-testid="stAlert"] {
+        border-radius: 13px;
+        border: 1px solid rgba(148,163,184,.18);
+    }
+    [data-testid="stDataFrame"], [data-testid="stTable"] {
+        border: 1px solid rgba(148,163,184,.18);
+        border-radius: 13px;
+        overflow: hidden;
+    }
+    hr {
+        border-color: rgba(148,163,184,.18);
+        margin-top: 1.25rem;
+        margin-bottom: 1.25rem;
+    }
+    a { color: #a5b4fc !important; }
+    a:hover { color: var(--nx-gold) !important; }
+    :focus-visible {
+        outline: 2px solid #a5b4fc !important;
+        outline-offset: 2px;
+    }
+    @media (max-width: 768px) {
+        .block-container {
+            padding-top: .85rem;
+            padding-bottom: 1.5rem;
+        }
+        .nexora-hero {
+            padding: 18px;
+            border-radius: 17px;
+        }
+        .nexora-title { font-size: 25px; }
+        .landing-shell {
+            padding: 22px 18px;
+            border-radius: 19px;
+        }
+        .landing-orb { opacity: .35; right: -145px; }
+        [data-testid="stMetric"] { padding: 12px; }
+        [data-testid="stTabs"] [role="tablist"] {
+            gap: 2px;
+            overflow-x: auto;
+        }
+        [data-testid="stTabs"] button[role="tab"] {
+            padding: .6rem .65rem;
+            font-size: .83rem;
+        }
+        .stButton button, .stFormSubmitButton button {
+            min-height: 2.8rem;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            scroll-behavior: auto !important;
+            transition-duration: .01ms !important;
+            animation-duration: .01ms !important;
+        }
+    }
     </style>
     """,
     unsafe_allow_html=True,

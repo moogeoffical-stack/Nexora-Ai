@@ -1,0 +1,54 @@
+import unittest
+
+from intelligence_center import detect_manual_risk_signals
+
+
+class ManualRiskSignalTests(unittest.TestCase):
+    def test_credential_request_is_high(self):
+        hits, level, reasons = detect_manual_risk_signals(
+            "Enter your password and PIN to verify your account."
+        )
+        self.assertEqual(level, "HIGH")
+        self.assertIn("Credential or OTP request", hits)
+        self.assertTrue(reasons)
+
+    def test_explicit_denial_is_not_credential_request(self):
+        hits, level, _ = detect_manual_risk_signals(
+            "I received a suspicious email asking me to update my bank details. "
+            "It does not ask for my password or PIN."
+        )
+        self.assertEqual(level, "MEDIUM")
+        self.assertIn("Bank-detail change request", hits)
+        self.assertNotIn("Credential or OTP request", hits)
+
+    def test_phishing_language_is_high(self):
+        hits, level, _ = detect_manual_risk_signals(
+            "Your account is suspended. Click this link to verify your account."
+        )
+        self.assertEqual(level, "HIGH")
+        self.assertIn("Impersonation / phishing", hits)
+
+    def test_unknown_transaction_is_high(self):
+        hits, level, _ = detect_manual_risk_signals(
+            "I found an unknown transaction on my account."
+        )
+        self.assertEqual(level, "HIGH")
+        self.assertIn("Unknown transaction", hits)
+
+    def test_bank_detail_change_only_is_medium(self):
+        hits, level, _ = detect_manual_risk_signals(
+            "Please update your bank account details."
+        )
+        self.assertEqual(level, "MEDIUM")
+        self.assertEqual(hits, ["Bank-detail change request"])
+
+    def test_unmatched_text_is_low(self):
+        hits, level, _ = detect_manual_risk_signals(
+            "What time does the branch open?"
+        )
+        self.assertEqual(level, "LOW")
+        self.assertEqual(hits, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

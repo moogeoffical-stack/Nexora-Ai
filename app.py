@@ -2,8 +2,6 @@ import base64
 import datetime as dt
 import os
 import re
-import smtplib
-import ssl
 import time
 import uuid
 from email.message import EmailMessage
@@ -338,9 +336,12 @@ SUPABASE_KEY = get_secret("SUPABASE_ANON_KEY") or get_secret("SUPABASE_KEY")
 # Read audit history only with a server-side secret key; never expose it in the UI.
 SUPABASE_READ_KEY = get_secret("SUPABASE_SECRET_KEY") or get_secret("SUPABASE_SERVICE_ROLE_KEY")
 SUPPORT_WEBHOOK_URL = get_secret("SUPPORT_WEBHOOK_URL")
-SMTP_EMAIL = get_secret("SMTP_EMAIL")
-SMTP_APP_PASSWORD = get_secret("SMTP_APP_PASSWORD").replace(" ", "")
+GMAIL_CLIENT_ID = get_secret("GMAIL_CLIENT_ID")
+GMAIL_CLIENT_SECRET = get_secret("GMAIL_CLIENT_SECRET")
+GMAIL_REFRESH_TOKEN = get_secret("GMAIL_REFRESH_TOKEN")
+GMAIL_SENDER_EMAIL = get_secret("GMAIL_SENDER_EMAIL", "anexora046@gmail.com")
 SUPPORT_ALERT_TO = get_secret("SUPPORT_ALERT_TO", "anexora046@gmail.com")
+GMAIL_CONFIGURED = bool(GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN)
 
 if EBAY_ENV not in ("production", "sandbox"):
     EBAY_ENV = "sandbox"
@@ -663,55 +664,92 @@ def save_ticket_to_cloud(ticket: dict[str, str]) -> tuple[bool, str]:
         return False, mask_sensitive_data(str(exc))[:350]
 
 
-def send_ticket_email(ticket: dict[str, str]) -> tuple[bool, str]:
-    """Send a ticket alert using a Gmail App Password stored in Streamlit Secrets."""
-    if not SMTP_EMAIL or not SMTP_APP_PASSWORD:
-        return False, "Gmail SMTP is not configured"
-    try:
-        message = EmailMessage()
-        message["Subject"] = f"[Nexora AI] {ticket['Priority']} support ticket {ticket['Ticket ID']}"
-        message["From"] = SMTP_EMAIL
-        message["To"] = SUPPORT_ALERT_TO
-        message.set_content(
-            "Nexora AI support ticket alert\n\n"
-            f"Ticket ID: {ticket['Ticket ID']}\n"
-            f"Customer issue: {ticket['Issue']}\n"
-            f"Priority: {ticket['Priority']}\n"
-            f"Organization: {ticket['Organization']}\n"
-            f"Creation time (UTC): {ticket['Time (UTC)']}\n\n"
-            "This is an automated alert to the configured Nexora inbox. "
-            "It does not mean a bank team or human agent has been notified."
+def get_gmail_access_token() -> str:
+    """Exchange the stored offline refresh token for a short-lived Gmail API token."""
+    if not GMAIL_CONFIGURED:
+        raise RuntimeError(
+            "Gmail API is not configured. Add GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, "
+            "and GMAIL_REFRESH_TOKEN to Streamlit Secrets."
         )
-        context = ssl.create_default_context()
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=20) as server:
-            server.login(SMTP_EMAIL, SMTP_APP_PASSWORD)
-            server.send_message(message)
+    response = requests.post(
+        "https://oauth2.googleapis.com/token",
+        data={
+            "client_id": GMAIL_CLIENT_ID,
+            "client_secret": GMAIL_CLIENT_SECRET,
+            "refresh_token": GMAIL_REFRESH_TOKEN,
+            "grant_type": "refresh_token",
+        },
+        timeout=20,
+    )
+    if not response.ok:
+        raise RuntimeError(
+            f"Google OAuth token refresh failed ({response.status_code}). "
+            "Check Gmail OAuth credentials and consent."
+        )
+    token_data = response.json()
+    access_token = token_data.get("access_token")
+    if not access_token:
+        raise RuntimeError("Google OAuth did not return an access token.")
+    return access_token
+
+
+def send_gmail_message(subject: str, body: str) -> None:
+    """Send a plain-text message through Gmail API using the gmail.send scope."""
+    access_token = get_gmail_access_token()
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = GMAIL_SENDER_EMAIL
+    message["To"] = SUPPORT_ALERT_TO
+    message.set_content(body)
+    raw_message = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+    response = requests.post(
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={"raw": raw_message},
+        timeout=20,
+    )
+    if not response.ok:
+        raise RuntimeError(
+            f"Gmail API send failed ({response.status_code}). "
+            "Check that the refresh token has the gmail.send permission."
+        )
+
+
+def send_ticket_email(ticket: dict[str, str]) -> tuple[bool, str]:
+    """Send a support-ticket alert through the Gmail API."""
+    if not GMAIL_CONFIGURED:
+        return False, "Gmail API is not configured"
+    try:
+        send_gmail_message(
+            f"[Nexora AI] {ticket['Priority']} support ticket {ticket['Ticket ID']}",
+            "Nexora AI support ticket alert\\n\\n"
+            f"Ticket ID: {ticket['Ticket ID']}\\n"
+            f"Customer issue: {ticket['Issue']}\\n"
+            f"Priority: {ticket['Priority']}\\n"
+            f"Organization: {ticket['Organization']}\\n"
+            f"Creation time (UTC): {ticket['Time (UTC)']}\\n\\n"
+            "This is an automated alert to the configured Nexora inbox. "
+            "It does not mean a bank team or human agent has been notified.",
+        )
         return True, ""
     except Exception as exc:
         return False, mask_sensitive_data(str(exc))[:300]
 
 
 def send_test_email() -> tuple[bool, str]:
-    """Send a no-customer-data integration test to the configured Nexora inbox."""
-    if not SMTP_EMAIL or not SMTP_APP_PASSWORD:
-        return False, "Gmail SMTP credentials are not configured."
+    """Send a no-customer-data Gmail API integration test."""
+    if not GMAIL_CONFIGURED:
+        return False, "Gmail API credentials are not configured."
     try:
-        message = EmailMessage()
-        message["Subject"] = "[Nexora AI] Gmail integration test"
-        message["From"] = SMTP_EMAIL
-        message["To"] = SUPPORT_ALERT_TO
-        message.set_content(
-            "This is a test message from Nexora AI.\n\n"
-            "No customer ticket or personal information is included.\n"
-            "This confirms only that the configured Nexora Gmail inbox accepted the test send."
+        send_gmail_message(
+            "[Nexora AI] Gmail integration test",
+            "This is a test message from Nexora AI.\\n\\n"
+            "No customer ticket or personal information is included.\\n"
+            "This confirms only that the configured Nexora Gmail inbox accepted the test send.",
         )
-        context = ssl.create_default_context()
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=20) as server:
-            server.login(SMTP_EMAIL, SMTP_APP_PASSWORD)
-            server.send_message(message)
         return True, f"Test email sent to {SUPPORT_ALERT_TO}."
     except Exception as exc:
-        return False, str(exc)[:300]
+        return False, mask_sensitive_data(str(exc))[:300]
 
 
 def send_test_webhook() -> tuple[bool, str]:
@@ -1422,7 +1460,7 @@ with st.sidebar:
     )
     st.caption(
         f"📧 **Gmail Alerts:** "
-        f"{'Credentials added - test pending' if SMTP_EMAIL and SMTP_APP_PASSWORD else 'Not configured'}"
+        f"{'Gmail API configured - test pending' if GMAIL_CONFIGURED else 'Not configured'}"
     )
     st.caption(f"🛍️ **eBay Mode:** {EBAY_ENV.upper()}")
     st.caption(f"🤖 **Gemini Model:** {st.session_state.active_model}")
@@ -1448,7 +1486,7 @@ render_intelligence_center(
     knowledge_base=st.session_state.knowledge_base,
     supabase_configured=supabase_client,
     webhook_configured=bool(SUPPORT_WEBHOOK_URL),
-    gmail_configured=bool(SMTP_EMAIL and SMTP_APP_PASSWORD),
+    gmail_configured=GMAIL_CONFIGURED,
 )
 
 
@@ -1620,7 +1658,7 @@ with tab_analytics:
         if st.button(
             "📧 Send Gmail Test",
             key="nexora_gmail_test",
-            disabled=not (SMTP_EMAIL and SMTP_APP_PASSWORD),
+            disabled=not GMAIL_CONFIGURED,
             use_container_width=True,
         ):
             ok, detail = send_test_email()
@@ -1631,8 +1669,8 @@ with tab_analytics:
                 st.success(st.session_state.gmail_test_result)
             else:
                 st.error(st.session_state.gmail_test_result)
-        if not (SMTP_EMAIL and SMTP_APP_PASSWORD):
-            st.caption("Gmail test unavailable: configure SMTP_EMAIL and SMTP_APP_PASSWORD in Secrets.")
+        if not GMAIL_CONFIGURED:
+            st.caption("Gmail test unavailable: add GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, and GMAIL_REFRESH_TOKEN to Streamlit Secrets.")
     with test_col2:
         if st.button(
             "🔗 Send Webhook Test",

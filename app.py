@@ -722,12 +722,12 @@ def send_ticket_email(ticket: dict[str, str]) -> tuple[bool, str]:
     try:
         send_gmail_message(
             f"[Nexora AI] {ticket['Priority']} support ticket {ticket['Ticket ID']}",
-            "Nexora AI support ticket alert\\n\\n"
-            f"Ticket ID: {ticket['Ticket ID']}\\n"
-            f"Customer issue: {ticket['Issue']}\\n"
-            f"Priority: {ticket['Priority']}\\n"
-            f"Organization: {ticket['Organization']}\\n"
-            f"Creation time (UTC): {ticket['Time (UTC)']}\\n\\n"
+            "Nexora AI support ticket alert\n\n"
+            f"Ticket ID: {ticket['Ticket ID']}\n"
+            f"Customer issue: {ticket['Issue']}\n"
+            f"Priority: {ticket['Priority']}\n"
+            f"Organization: {ticket['Organization']}\n"
+            f"Creation time (UTC): {ticket['Time (UTC)']}\n\n"
             "This is an automated alert to the configured Nexora inbox. "
             "It does not mean a bank team or human agent has been notified.",
         )
@@ -743,8 +743,8 @@ def send_test_email() -> tuple[bool, str]:
     try:
         send_gmail_message(
             "[Nexora AI] Gmail integration test",
-            "This is a test message from Nexora AI.\\n\\n"
-            "No customer ticket or personal information is included.\\n"
+            "This is a test message from Nexora AI.\n\n"
+            "No customer ticket or personal information is included.\n"
             "This confirms only that the configured Nexora Gmail inbox accepted the test send.",
         )
         return True, f"Test email sent to {SUPPORT_ALERT_TO}."
@@ -1172,7 +1172,7 @@ def ask_nexora_ai(
         "Do not add unsolicited translations or switch languages unless requested. "
         "Preserve meaning, tone, names, and cultural context. If the language is unclear, "
         "ask briefly which language the customer prefers. Use a natural greeting in the "
-        "requested language.\\n"
+        "requested language.\n"
         "2. NEXORA PLATFORM CAPABILITIES (NOT INSTITUTIONAL POLICY): If asked what Nexora AI "
         "or its Strategic Intelligence Center contains, explain these six bounded MVP workspaces: "
         "(1) AI Agents — prepares controlled workflow plans only; "
@@ -1186,7 +1186,7 @@ def ask_nexora_ai(
         "certification, or a compliance audit; "
         "(6) Predictive Analytics — shows descriptive session trends, not a trained forecasting model. "
         "These are Nexora platform features and must never be presented as approved bank products, "
-        "bank policies, or live integrations.\\n"
+        "bank policies, or live integrations.\n"
         "2A. SOMALI LANGUAGE QUALITY: When the user requests Somali or Somali-only, write in natural, "
         "clear, grammatically correct Somali. Avoid unnecessary English words, translations in brackets, "
         "and awkward word-for-word phrasing. Keep official product and workspace names in English only "
@@ -1198,7 +1198,7 @@ def ask_nexora_ai(
         "trained forecasting model = hannaan saadaalineed oo lagu tababaray xog. Never use malformed "
         "terms such as 'hallowedda'. Before responding in Somali, check spelling, grammar, and whether "
         "each sentence sounds natural to a Somali speaker. Preserve all technical limitations and do not "
-        "weaken security or institutional-policy boundaries.\\n"
+        "weaken security or institutional-policy boundaries.\n"
         "3. Answer institutional questions only from the CURRENT approved Knowledge Base. If a "
         "fact is missing, clearly say that the approved information does not contain it. "
         "Do not imply that an unconfigured service has verified details. For international "
@@ -1209,7 +1209,7 @@ def ask_nexora_ai(
         "Do not promise human support or escalation unless it is actually connected. "
         "Never invent rates, requirements, opening times, or policies. Conversation history "
         "and earlier assistant answers are not policy sources. Never repeat the old unverified "
-        "remittance fees of 1.5% or 2.5%.\\n"
+        "remittance fees of 1.5% or 2.5%.\n"
         "3. Never claim that a bank card was blocked, a transaction reversed, a security "
         "team notified, or a human agent contacted unless a connected system confirms it.\n"
         "4. A ticket ID means only that a support ticket record was created. It does not "

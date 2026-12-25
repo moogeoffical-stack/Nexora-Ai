@@ -29,17 +29,23 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
     text = (event_text or "").lower()
 
     credential = r"(?:one[- ]time password|verification code|security code|otp|password|passcode|pin|furaha sirta(?: ah)?|lambarka sirta(?: ah)?|koodhka xaqiijinta)"
-    # Remove clear denials such as "does not ask for my password or PIN"
-    # before checking for credential requests.
+    # Remove clear English and Somali denials before checking for credential requests.
     negation = re.compile(
         r"\b(?:does not|doesn't|do not|don't|did not|didn't|never|without|not)\s+"
         r"(?:explicitly\s+)?(?:ask(?:s|ed|ing)?(?:\s+me)?\s+for|"
         r"request(?:s|ed|ing)?|require(?:s|d)?|need(?:s|ed)?)\s+"
         r"(?:(?:my|your|the)\s+)?"
         + credential
+        + r"(?:[-'](?:kayga|kaaga|kiisa|keeda))?"
         + r"(?:\s*(?:,|and|or)\s*(?:(?:my|your|the)\s+)?"
         + credential
-        + r")*\b",
+        + r"(?:[-'](?:kayga|kaaga|kiisa|keeda))?)*\b|"
+        r"\bma\s+(?:codsan\w*|weydiin\w*|dalban\w*)\s+"
+        + credential
+        + r"(?:[-'](?:kayga|kaaga|kiisa|keeda))?"
+        + r"(?:\s*(?:,|iyo|ama|or)\s*"
+        + credential
+        + r"(?:[-'](?:kayga|kaaga|kiisa|keeda))?)*\b",
         re.IGNORECASE,
     )
     active_text = negation.sub(" ", text)
@@ -73,7 +79,10 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
         ("Bank-detail change request", bool(re.search(
             r"\b(?:update|change|confirm|replace|verify)\s+(?:my\s+|your\s+|the\s+)?"
             r"(?:bank|banking|account|payment)\s+(?:account\s+)?details\b|"
-            r"\bnew bank account details\b", active_text
+            r"\bnew bank account details\b|"
+            r"\b(?:cusboonaysii\w*|beddel\w*|xaqiiji\w*)\b.{0,45}"
+            r"\b(?:faahfaahin\w*|xog\w*)\b.{0,25}\b(?:bang\w*|akoon\w*|lacag\w*)\b",
+            active_text
         ))),
     ]
     hits = [label for label, matched in rules if matched]

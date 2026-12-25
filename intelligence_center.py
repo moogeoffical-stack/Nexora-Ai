@@ -32,22 +32,22 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
     # Remove clear denials such as "does not ask for my password or PIN"
     # before checking for credential requests.
     negation = re.compile(
-        r"\\b(?:does not|doesn't|do not|don't|did not|didn't|never|without|not)\\s+"
-        r"(?:explicitly\\s+)?(?:ask(?:s|ed|ing)?(?:\\s+me)?\\s+for|"
-        r"request(?:s|ed|ing)?|require(?:s|d)?|need(?:s|ed)?)\\s+"
-        r"(?:(?:my|your|the)\\s+)?"
+        r"\b(?:does not|doesn't|do not|don't|did not|didn't|never|without|not)\s+"
+        r"(?:explicitly\s+)?(?:ask(?:s|ed|ing)?(?:\s+me)?\s+for|"
+        r"request(?:s|ed|ing)?|require(?:s|d)?|need(?:s|ed)?)\s+"
+        r"(?:(?:my|your|the)\s+)?"
         + credential
-        + r"(?:\\s*(?:,|and|or)\\s*(?:(?:my|your|the)\\s+)?"
+        + r"(?:\s*(?:,|and|or)\s*(?:(?:my|your|the)\s+)?"
         + credential
-        + r")*\\b",
+        + r")*\b",
         re.IGNORECASE,
     )
     active_text = negation.sub(" ", text)
 
     credential_request = re.search(
-        r"\\b(?:ask(?:s|ed|ing)?(?:\\s+me)?\\s+for|request(?:s|ed|ing)?|"
-        r"enter|provide|share|send|type|submit|reveal|confirm)\\b"
-        r".{0,55}\\b" + credential + r"\\b",
+        r"\b(?:ask(?:s|ed|ing)?(?:\s+me)?\s+for|request(?:s|ed|ing)?|"
+        r"enter|provide|share|send|type|submit|reveal|confirm)\b"
+        r".{0,55}\b" + credential + r"\b",
         active_text,
         re.IGNORECASE,
     )
@@ -55,22 +55,22 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
     rules = [
         ("Credential or OTP request", bool(credential_request)),
         ("Urgent payment pressure", bool(re.search(
-            r"\\b(?:urgent payment|send money now|immediately transfer|"
-            r"transfer now|pay immediately|degdeg lacag)\\b", active_text
+            r"\b(?:urgent payment|send money now|immediately transfer|"
+            r"transfer now|pay immediately|degdeg lacag)\b", active_text
         ))),
         ("Unknown transaction", bool(re.search(
-            r"\\b(?:unknown transaction|unauthorized transaction|"
+            r"\b(?:unknown transaction|unauthorized transaction|"
             r"unauthorised transaction|transaction i did not make|"
-            r"lacag aanan dirin)\\b", active_text
+            r"lacag aanan dirin)\b", active_text
         ))),
         ("Impersonation / phishing", bool(re.search(
-            r"\\b(?:click this link|account suspended|verify your account|"
-            r"bank security team|phishing|pretending to be your bank)\\b", active_text
+            r"\b(?:click this link|account suspended|verify your account|"
+            r"bank security team|phishing|pretending to be your bank)\b", active_text
         ))),
         ("Bank-detail change request", bool(re.search(
-            r"\\b(?:update|change|confirm|replace|verify)\\s+(?:my\\s+|your\\s+|the\\s+)?"
-            r"(?:bank|banking|account|payment)\\s+(?:account\\s+)?details\\b|"
-            r"\\bnew bank account details\\b", active_text
+            r"\b(?:update|change|confirm|replace|verify)\s+(?:my\s+|your\s+|the\s+)?"
+            r"(?:bank|banking|account|payment)\s+(?:account\s+)?details\b|"
+            r"\bnew bank account details\b", active_text
         ))),
     ]
     hits = [label for label, matched in rules if matched]

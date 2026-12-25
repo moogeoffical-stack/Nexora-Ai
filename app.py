@@ -434,7 +434,12 @@ def classify_support_issue(question: str) -> tuple[bool, str]:
         "human agent", "speak to a human", "talk to a person",
         "qof bini'aadam", "qof bani aadam", "shaqaale", "maamulaha",
     )
-    if any(term in q for term in urgent_terms):
+    # Recognize clearly stated lost-card requests, including fictional demo cards.
+    lost_card_request = bool(re.search(
+        r"\\blost\\s+my\\s+(?:demo\\s+)?(?:bank\\s+|atm\\s+|debit\\s+|visa\\s+)?card\\b",
+        q,
+    ))
+    if lost_card_request or any(term in q for term in urgent_terms):
         return True, "HIGH / URGENT"
     if any(term in q for term in human_terms):
         return True, "NORMAL / HUMAN HANDOFF"
@@ -988,7 +993,8 @@ def ask_nexora_ai(
         "3. Never claim that a bank card was blocked, a transaction reversed, a security "
         "team notified, or a human agent contacted unless a connected system confirms it.\n"
         "4. A ticket ID means only that a support ticket record was created. It does not "
-        "mean the bank was notified, a human agent replied, or an account/card action occurred.\n"
+        "mean the bank was notified, a human agent replied, or an account/card action occurred. "
+        "Only say a ticket was created when the application supplies a real [SUPPORT TICKET CREATED: ...] ID. "If no ticket ID is supplied, clearly say that no ticket has been created.\n"
         "5. For a lost/stolen card or suspected unauthorized transaction, advise the "
         "customer to contact the bank's official emergency number/app immediately to "
         "block the card and report the transaction. Do not ask for PIN, password, or full card number.\n"

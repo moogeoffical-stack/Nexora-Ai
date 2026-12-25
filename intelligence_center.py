@@ -28,7 +28,7 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
     """Conservative text triage; ignores explicitly negated credential requests."""
     text = (event_text or "").lower()
 
-    credential = r"(?:one[- ]time password|verification code|security code|otp|password|passcode|pin)"
+    credential = r"(?:one[- ]time password|verification code|security code|otp|password|passcode|pin|furaha sirta(?: ah)?|lambarka sirta(?: ah)?|koodhka xaqiijinta)"
     # Remove clear denials such as "does not ask for my password or PIN"
     # before checking for credential requests.
     negation = re.compile(
@@ -46,8 +46,10 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
 
     credential_request = re.search(
         r"\b(?:ask(?:s|ed|ing)?(?:\s+me)?\s+for|request(?:s|ed|ing)?|"
-        r"enter|provide|share|send|type|submit|reveal|confirm)\b"
-        r".{0,55}\b" + credential + r"\b",
+        r"enter|provide|share|send|type|submit|reveal|confirm|"
+        r"codsan(?:ayaa|aysaa|ay|a)?|weydiin(?:ayaa|aysaa|ay|a)?|"
+        r"geli(?:yaa|aysaa|ay|a)?|gelin(?:ayaa|aysaa)?|qor(?:ayaa|aysaa|ay|a)?)\b"
+        r".{0,75}\b" + credential + r"\b",
         active_text,
         re.IGNORECASE,
     )
@@ -65,7 +67,8 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
         ))),
         ("Impersonation / phishing", bool(re.search(
             r"\b(?:click this link|account suspended|verify your account|"
-            r"bank security team|phishing|pretending to be your bank)\b", active_text
+            r"bank security team|phishing|pretending to be your bank|"
+            r"guji(?:yo)? link|xaqiiji akoon(?:kaaga)?|iska dhigaya bangiga)\b", active_text
         ))),
         ("Bank-detail change request", bool(re.search(
             r"\b(?:update|change|confirm|replace|verify)\s+(?:my\s+|your\s+|the\s+)?"

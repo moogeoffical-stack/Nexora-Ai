@@ -1,4 +1,4 @@
-name: Nexora Python syntax check
+name: Nexora Python checks
 
 on:
   pull_request:
@@ -7,7 +7,7 @@ on:
     branches: [main, "nexora-enterprise-integration-2026-12"]
 
 jobs:
-  syntax:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,4 +15,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Check Python syntax
-        run: python -m py_compile app.py
+        run: python -m py_compile app.py intelligence_center.py tests/test_intelligence_center.py
+      - name: Run deterministic risk-triage regression tests
+        run: python -m unittest discover -s tests -v

@@ -1030,7 +1030,16 @@ def ask_nexora_ai(
     while history and history[0].role == "model":
         history.pop(0)
 
-    final_prompt = user_prompt
+    # Explicitly bind the response language to this turn so older chat history
+    # cannot pull an English request back into Somali (or vice versa).
+    current_language = detect_input_language(user_prompt) or "English"
+    final_prompt = (
+        f"[CURRENT RESPONSE LANGUAGE: {current_language}. "
+        f"Reply entirely in {current_language}. Ignore the language of earlier turns "
+        "when choosing the response language. Follow an explicit language request "
+        "in the current message if one is present.]\\n\\n"
+        f"{user_prompt}"
+    )
     if ticket_id:
         final_prompt += (
             f"\n\n[SUPPORT TICKET CREATED: {ticket_id}. "

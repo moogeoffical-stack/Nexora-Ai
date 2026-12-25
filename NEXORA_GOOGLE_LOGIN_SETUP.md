@@ -1,0 +1,89 @@
+# Nexora AI — Google Login and Access-Control Plan
+
+Last reviewed: 2026-12-25
+
+## Decision
+
+Use Google OpenID Connect (OIDC) as the first identity provider. Keep the current public demonstration workflow unchanged until Google credentials, the production redirect URL, and an approved access list are configured.
+
+## Important current security boundary
+
+The current Streamlit app does not enforce login or application roles. Its workspace includes institution settings, support tickets, audit logs, and operational controls. Anyone who can reach the deployed app may be able to open those screens. Therefore:
+
+- Use only synthetic or non-sensitive demonstration data.
+- Do not enter real customer, account, card, transaction, employee, or confidential bank information.
+- Do not treat a private-looking app URL as authentication or authorization.
+- Do not announce the app as ready for a live institutional pilot.
+
+## Google OIDC configuration
+
+Streamlit's built-in OIDC flow supports Google. The deployment configuration requires:
+
+- `redirect_uri`: the exact deployed app URL ending in `/oauth2callback`.
+- `cookie_secret`: a strong, randomly generated secret stored only in Streamlit Secrets.
+- `client_id` and `client_secret`: created in the approved Google Cloud project.
+- `server_metadata_url`: `https://accounts.google.com/.well-known/openid-configuration`.
+
+Example shape only — replace placeholders in Streamlit Secrets, never commit this file or values to GitHub:
+
+```toml
+[auth]
+redirect_uri = "https://YOUR-DEPLOYED-APP-URL/oauth2callback"
+cookie_secret = "REPLACE_WITH_A_LONG_RANDOM_SECRET"
+client_id = "REPLACE_WITH_GOOGLE_CLIENT_ID"
+client_secret = "REPLACE_WITH_GOOGLE_CLIENT_SECRET"
+server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
+```
+
+Register the exact same redirect URI in Google Cloud. Do not guess the deployed app URL. Do not paste credentials into ChatGPT, GitHub, source code, screenshots, or public issue trackers.
+
+Streamlit's OIDC support requires a compatible Streamlit version and Authlib. Check the deployed Streamlit version and test dependency compatibility before changing `requirements.txt`. Do not upgrade production dependencies blindly.
+
+## Authorization must be separate from login
+
+A successful Google login proves an identity; it does not decide what that person may do. Before enabling access to the current dashboard:
+
+1. Identify each user by the verified OIDC subject (`sub`), not by a user-editable display name.
+2. Require a verified email claim when using email for account administration.
+3. Maintain an explicit server-controlled allowlist and role mapping.
+4. Default unknown users to deny.
+5. Define least-privilege roles, for example:
+   - Admin: approved institution configuration and user administration.
+   - Support staff: assigned support tickets only.
+   - Auditor: read-only approved audit views.
+   - Customer: only their own permitted support interactions.
+6. Enforce permissions in server-side functions for every database read, write, export, and integration action. Hiding a tab or button is not authorization.
+7. Log security-relevant access decisions without recording tokens, passwords, or unnecessary personal data.
+
+Do not infer institution membership from a Gmail address or email domain alone. Institution administrators must approve the identity-to-organization mapping.
+
+## Tenant isolation design gate
+
+Before multiple organizations use the same deployment:
+
+- Define a trusted tenant ID for every approved identity.
+- Add tenant ownership to tickets, logs, institution settings, and knowledge-base records.
+- Enforce tenant-scoped reads and writes with Supabase RLS using trusted identity claims or a server-controlled mapping.
+- Test cross-tenant denial for read, insert, update, delete, export, and webhook delivery.
+- Keep the existing public/anon ticket INSERT-only policy narrow. Never grant anon broad SELECT, UPDATE, or DELETE access to make the dashboard work.
+- Keep server-side secret keys out of the browser and out of user-visible output.
+
+## Safe rollout order
+
+1. Confirm the deployed app URL and the actual Streamlit version.
+2. Create the Google OIDC client and register the exact callback URL.
+3. Add credentials only to Streamlit Secrets.
+4. Implement a feature-flagged login gate with a fail-closed behavior when authentication is enabled.
+5. Implement server-side role checks and a deny-by-default allowlist.
+6. Design and test tenant-scoped database policies before adding tenant data.
+7. Run regression tests and verify login, logout, blocked unknown users, role boundaries, and cross-tenant denial using synthetic accounts/data.
+8. Only then consider a controlled institution-approved pilot.
+
+## Official reference
+
+- Streamlit authentication guide: https://docs.streamlit.io/develop/concepts/connections/authentication
+- Streamlit `st.login` API: https://docs.streamlit.io/develop/api-reference/user/st.login
+
+## Status
+
+Planning/documentation only. This file does not enable login, create Google credentials, change Supabase policies, or make the application production-ready.

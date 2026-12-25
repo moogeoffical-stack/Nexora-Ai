@@ -436,7 +436,7 @@ def classify_support_issue(question: str) -> tuple[bool, str]:
     )
     # Recognize clearly stated lost-card requests, including fictional demo cards.
     lost_card_request = bool(re.search(
-        r"\\blost\\s+my\\s+(?:demo\\s+)?(?:bank\\s+|atm\\s+|debit\\s+|visa\\s+)?card\\b",
+        r"\blost\s+my\s+(?:demo\s+)?(?:bank\s+|atm\s+|debit\s+|visa\s+)?card\b",
         q,
     ))
     if lost_card_request or any(term in q for term in urgent_terms):

@@ -28,14 +28,14 @@ Example shape only — replace placeholders in Streamlit Secrets, never commit t
 
 ```toml
 [auth]
-redirect_uri = "https://YOUR-DEPLOYED-APP-URL/oauth2callback"
+redirect_uri = "https://nexora-ai-ualnuvcxyab2kmqw2o5tcc.streamlit.app/oauth2callback"
 cookie_secret = "REPLACE_WITH_A_LONG_RANDOM_SECRET"
 client_id = "REPLACE_WITH_GOOGLE_CLIENT_ID"
 client_secret = "REPLACE_WITH_GOOGLE_CLIENT_SECRET"
 server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
 ```
 
-Register the exact same redirect URI in Google Cloud. Do not guess the deployed app URL. Do not paste credentials into ChatGPT, GitHub, source code, screenshots, or public issue trackers.
+Register this exact redirect URI in Google Cloud: `https://nexora-ai-ualnuvcxyab2kmqw2o5tcc.streamlit.app/oauth2callback`. It is derived from the deployed app URL supplied by the project owner. If the app URL changes, update both Streamlit Secrets and Google Cloud to match. Do not paste credentials into ChatGPT, GitHub, source code, screenshots, or public issue trackers.
 
 Streamlit's OIDC support requires a compatible Streamlit version and Authlib. Check the deployed Streamlit version and test dependency compatibility before changing `requirements.txt`. Do not upgrade production dependencies blindly.
 

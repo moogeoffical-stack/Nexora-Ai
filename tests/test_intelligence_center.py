@@ -51,6 +51,22 @@ class ManualRiskSignalTests(unittest.TestCase):
         self.assertIn("Credential or OTP request", hits)
         self.assertTrue(reasons)
 
+    def test_somali_negated_credential_request_is_not_high(self):
+        hits, level, _ = detect_manual_risk_signals(
+            "Ma codsanayo password ama PIN."
+        )
+        self.assertNotIn("Credential or OTP request", hits)
+        self.assertNotEqual(level, "HIGH")
+
+    def test_somali_bank_detail_update_is_medium(self):
+        hits, level, _ = detect_manual_risk_signals(
+            "Waxaan helay email iga codsanaya inaan cusboonaysiiyo faahfaahinta bangigayga. "
+            "Ma codsanayo password ama PIN."
+        )
+        self.assertEqual(level, "MEDIUM")
+        self.assertIn("Bank-detail change request", hits)
+        self.assertNotIn("Credential or OTP request", hits)
+
     def test_unmatched_text_is_low(self):
         hits, level, _ = detect_manual_risk_signals(
             "What time does the branch open?"

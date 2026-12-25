@@ -42,6 +42,15 @@ class ManualRiskSignalTests(unittest.TestCase):
         self.assertEqual(level, "MEDIUM")
         self.assertEqual(hits, ["Bank-detail change request"])
 
+
+    def test_somali_credential_request_is_high(self):
+        hits, level, reasons = detect_manual_risk_signals(
+            "Waxay iga codsanaysaa password-kayga iyo PIN-kayga si aan u xaqiijiyo akoonkayga."
+        )
+        self.assertEqual(level, "HIGH")
+        self.assertIn("Credential or OTP request", hits)
+        self.assertTrue(reasons)
+
     def test_unmatched_text_is_low(self):
         hits, level, _ = detect_manual_risk_signals(
             "What time does the branch open?"

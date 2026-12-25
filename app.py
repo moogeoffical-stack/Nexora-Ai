@@ -493,7 +493,7 @@ def save_ticket_to_cloud(ticket: dict[str, str]) -> tuple[bool, str]:
         # Minimal response avoids requiring SELECT permission for the public anon role.
         return True, ""
     except Exception as exc:
-        return False, str(exc)[:350]
+        return False, mask_sensitive_data(str(exc))[:350]
 
 
 def send_ticket_email(ticket: dict[str, str]) -> tuple[bool, str]:
@@ -521,7 +521,7 @@ def send_ticket_email(ticket: dict[str, str]) -> tuple[bool, str]:
             server.send_message(message)
         return True, ""
     except Exception as exc:
-        return False, str(exc)[:300]
+        return False, mask_sensitive_data(str(exc))[:300]
 
 
 def send_test_email() -> tuple[bool, str]:
@@ -622,7 +622,7 @@ def load_cloud_tickets(limit: int = 100) -> tuple[list[dict[str, Any]] | None, s
             raise RuntimeError("Supabase wuxuu soo celiyay xog tickets aan la filayn.")
         return rows, ""
     except Exception as exc:
-        return None, str(exc)[:400]
+        return None, mask_sensitive_data(str(exc))[:400]
 
 
 def check_and_create_ticket(question: str) -> str | None:
@@ -704,7 +704,7 @@ def check_and_create_ticket(question: str) -> str | None:
                     st.session_state.last_support_error = mask_sensitive_data(str(exc))[:300]
     else:
         ticket["Status"] = f"Session only - {save_error}"
-        st.session_state.last_support_error = save_error
+        st.session_state.last_support_error = mask_sensitive_data(save_error)
 
     st.session_state.support_tickets.insert(0, ticket)
     return ticket_id
@@ -751,7 +751,7 @@ def save_interaction(question: str, answer: str, status: str = "Resolved") -> No
             st.session_state.last_supabase_error = ""
         except Exception as exc:
             st.session_state.supabase_write_verified = False
-            st.session_state.last_supabase_error = str(exc)
+            st.session_state.last_supabase_error = mask_sensitive_data(str(exc))
 
 
 def load_cloud_audit_logs(limit: int = 100) -> tuple[list[dict[str, Any]] | None, str]:
@@ -792,7 +792,7 @@ def load_cloud_audit_logs(limit: int = 100) -> tuple[list[dict[str, Any]] | None
             raise RuntimeError("Supabase wuxuu soo celiyay xog aan la filayn.")
         return rows, ""
     except Exception as exc:
-        return None, str(exc)[:500]
+        return None, mask_sensitive_data(str(exc))[:500]
 
 
 # ============================================================

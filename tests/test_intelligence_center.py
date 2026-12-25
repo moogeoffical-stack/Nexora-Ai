@@ -67,6 +67,15 @@ class ManualRiskSignalTests(unittest.TestCase):
         self.assertIn("Bank-detail change request", hits)
         self.assertNotIn("Credential or OTP request", hits)
 
+    def test_somali_account_closure_link_pressure_is_high(self):
+        hits, level, _ = detect_manual_risk_signals(
+            "Bangiga ayaa la sheegay inuu ii soo diray fariin sheegaysa in "
+            "akoontaygu xirmayo haddii aanan isla markiiba gujin link-ga "
+            "oo aan gelin xogtayda."
+        )
+        self.assertEqual(level, "HIGH")
+        self.assertIn("Impersonation / phishing", hits)
+
     def test_unmatched_text_is_low(self):
         hits, level, _ = detect_manual_risk_signals(
             "What time does the branch open?"

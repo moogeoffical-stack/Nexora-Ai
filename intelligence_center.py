@@ -23,6 +23,78 @@ def _category_for_text(value: str) -> str:
     return "General Support"
 
 
+
+def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[str]]:
+    """Conservative text triage; ignores explicitly negated credential requests."""
+    text = (event_text or "").lower()
+
+    credential = r"(?:one[- ]time password|verification code|security code|otp|password|passcode|pin)"
+    # Remove clear denials such as "does not ask for my password or PIN"
+    # before checking for credential requests.
+    negation = re.compile(
+        r"\\b(?:does not|doesn't|do not|don't|did not|didn't|never|without|not)\\s+"
+        r"(?:explicitly\\s+)?(?:ask(?:s|ed|ing)?(?:\\s+me)?\\s+for|"
+        r"request(?:s|ed|ing)?|require(?:s|d)?|need(?:s|ed)?)\\s+"
+        r"(?:(?:my|your|the)\\s+)?"
+        + credential
+        + r"(?:\\s*(?:,|and|or)\\s*(?:(?:my|your|the)\\s+)?"
+        + credential
+        + r")*\\b",
+        re.IGNORECASE,
+    )
+    active_text = negation.sub(" ", text)
+
+    credential_request = re.search(
+        r"\\b(?:ask(?:s|ed|ing)?(?:\\s+me)?\\s+for|request(?:s|ed|ing)?|"
+        r"enter|provide|share|send|type|submit|reveal|confirm)\\b"
+        r".{0,55}\\b" + credential + r"\\b",
+        active_text,
+        re.IGNORECASE,
+    )
+
+    rules = [
+        ("Credential or OTP request", bool(credential_request)),
+        ("Urgent payment pressure", bool(re.search(
+            r"\\b(?:urgent payment|send money now|immediately transfer|"
+            r"transfer now|pay immediately|degdeg lacag)\\b", active_text
+        ))),
+        ("Unknown transaction", bool(re.search(
+            r"\\b(?:unknown transaction|unauthorized transaction|"
+            r"unauthorised transaction|transaction i did not make|"
+            r"lacag aanan dirin)\\b", active_text
+        ))),
+        ("Impersonation / phishing", bool(re.search(
+            r"\\b(?:click this link|account suspended|verify your account|"
+            r"bank security team|phishing|pretending to be your bank)\\b", active_text
+        ))),
+        ("Bank-detail change request", bool(re.search(
+            r"\\b(?:update|change|confirm|replace|verify)\\s+(?:my\\s+|your\\s+|the\\s+)?"
+            r"(?:bank|banking|account|payment)\\s+(?:account\\s+)?details\\b|"
+            r"\\bnew bank account details\\b", active_text
+        ))),
+    ]
+    hits = [label for label, matched in rules if matched]
+    reasons = []
+    if credential_request:
+        reasons.append("The message appears to ask someone to provide or enter an authentication secret.")
+    if "Bank-detail change request" in hits:
+        reasons.append("It refers to changing or confirming bank/payment details; verify independently using a known official contact.")
+    if "Impersonation / phishing" in hits:
+        reasons.append("It contains language commonly used in account-verification or impersonation messages.")
+    if "Unknown transaction" in hits:
+        reasons.append("It describes a transaction the account holder may not recognize.")
+    if "Urgent payment pressure" in hits:
+        reasons.append("It pressures the recipient to make a payment or transfer quickly.")
+
+    high_labels = {
+        "Credential or OTP request",
+        "Urgent payment pressure",
+        "Unknown transaction",
+        "Impersonation / phishing",
+    }
+    risk_level = "HIGH" if any(label in high_labels for label in hits) else ("MEDIUM" if hits else "LOW")
+    return hits, risk_level, reasons
+
 def render_intelligence_center(
     st,
     session_state,
@@ -87,22 +159,23 @@ def render_intelligence_center(
             height=100,
         )
         if st.button("Review risk signals", key="nexora_fraud_review"):
-            text = event_text.lower()
-            rules = {
-                "Credential or OTP request": ("otp", "one-time password", "pin", "password", "passcode"),
-                "Urgent payment pressure": ("urgent payment", "send money now", "immediately transfer", "degdeg lacag"),
-                "Unknown transaction": ("unknown transaction", "unauthorized", "unauthorised", "lacag aanan dirin"),
-                "Impersonation / phishing": ("verify your account", "click this link", "account suspended", "phishing"),
-            }
-            hits = [label for label, terms in rules.items() if any(term in text for term in terms)]
-            if not text.strip():
+            hits, risk_level, reasons = detect_manual_risk_signals(event_text)
+            if not event_text.strip():
                 st.warning("Enter an event description first.")
             elif hits:
-                st.warning("Potential risk indicators found — send for authorized review.")
+                if risk_level == "HIGH":
+                    st.error("HIGH RISK INDICATORS — send for authorized review.")
+                else:
+                    st.warning("MEDIUM RISK INDICATORS — verify through an official channel.")
+                st.markdown(f"**Triage level: {risk_level}**")
+                st.markdown("**Indicators found**")
                 for hit in hits:
                     st.write(f"• {hit}")
+                if reasons:
+                    st.caption("Why it was flagged: " + " ".join(reasons))
             else:
-                st.info("No configured text indicators matched. This does not prove the event is safe.")
+                st.success("No configured risk indicators matched.")
+                st.caption("This does not prove the message or event is safe.")
             st.caption("Do not paste real customer secrets or full payment-card details.")
 
     with banking_tab:

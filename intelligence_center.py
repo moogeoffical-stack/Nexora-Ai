@@ -51,8 +51,8 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
     active_text = negation.sub(" ", text)
 
     somali_account_threat = bool(re.search(
-        r"\bakoont\w*.{0,55}\b(?:xirm\w*|xidh\w*)\b|"
-        r"\b(?:xirm\w*|xidh\w*).{0,45}\bakoont\w*\b",
+        r"\b(?:akoon|akoont)\w*.{0,55}\b(?:xirm\w*|xidh\w*)\b|"
+        r"\b(?:xirm\w*|xidh\w*).{0,45}\b(?:akoon|akoont)\w*\b",
         active_text,
         re.IGNORECASE,
     ))

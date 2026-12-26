@@ -68,7 +68,7 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
         r"enter|provide|share|send|type|submit|reveal|confirm|"
         r"codsan(?:ayaa|aysaa|ay|a)?|weydiin(?:ayaa|aysaa|ay|a)?|"
         r"geli(?:yaa|aysaa|ay|a)?|gelin(?:ayaa|aysaa)?|qor(?:ayaa|aysaa|ay|a)?)\b"
-        r".{0,75}\b" + credential + r"\b",
+        r"[\s\S]{0,100}\b" + credential + r"\b",
         active_text,
         re.IGNORECASE,
     )
@@ -85,7 +85,7 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
             r"lacag aanan dirin)\b", active_text
         ))),
         ("Impersonation / phishing", bool(re.search(
-            r"\b(?:click this link|account suspended|verify your account|"
+            r"\b(?:click this link|click this unknown link|unknown link|suspicious link|account suspended|account will be closed|account is closed|account closure|close your account|account deactivated|account blocked|verify your account|"
             r"bank security team|phishing|pretending to be your bank|"
             r"guji(?:yo)? link|xaqiiji akoon(?:kaaga)?|iska dhigaya bangiga)\b", active_text
         ) or (somali_account_threat and somali_link_pressure))),

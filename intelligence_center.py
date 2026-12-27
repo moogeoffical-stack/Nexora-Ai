@@ -51,8 +51,8 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
     active_text = negation.sub(" ", text)
 
     somali_account_threat = bool(re.search(
-        r"\b(?:akoon|akoont)\w*.{0,55}\b(?:xirm\w*|xidh\w*)\b|"
-        r"\b(?:xirm\w*|xidh\w*).{0,45}\b(?:akoon|akoont)\w*\b",
+        r"\b(?:akoon|akoont)\w*.{0,55}\b(?:xir\w*|xidh\w*)\b|"
+        r"\b(?:xir\w*|xidh\w*).{0,45}\b(?:akoon|akoont)\w*\b",
         active_text,
         re.IGNORECASE,
     ))
@@ -62,6 +62,27 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
         active_text,
         re.IGNORECASE,
     ))
+    account_closure_link_data_pressure = (
+        bool(re.search(
+            r"\b(?:account|bank account)\b.{0,60}\b(?:close|closed|closing|closure|suspend|suspended|blocked)\w*\b|"
+            r"\b(?:close|closed|closing|closure|suspend|suspended|blocked)\w*.{0,60}\b(?:account|bank account)\b",
+            active_text,
+            re.IGNORECASE,
+        ))
+        and bool(re.search(
+            r"\b(?:click(?:ing)?|open(?:ing)?|follow(?:ing)?|tap(?:ping)?)\b.{0,35}\blink\b|"
+            r"\blink\b.{0,35}\b(?:click(?:ing)?|open(?:ing)?|follow(?:ing)?|tap(?:ping)?)\b",
+            active_text,
+            re.IGNORECASE,
+        ))
+        and bool(re.search(
+            r"\b(?:enter(?:ing)?|submit(?:ting)?|provide|providing|share|sharing|type|typing|"
+            r"geli(?:n)?|gelin|qor(?:aya)?|buuxi(?:n)?)\b.{0,55}\b"
+            r"(?:my\s+|your\s+|personal\s+)?(?:data|details|information|info|xog\w*|faahfaahin\w*)\b",
+            active_text,
+            re.IGNORECASE,
+        ))
+    )
 
     credential_request = re.search(
         r"\b(?:ask(?:s|ed|ing)?(?:\s+me)?\s+for|request(?:s|ed|ing)?|"
@@ -88,7 +109,8 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
             r"\b(?:click this link|click this unknown link|unknown link|suspicious link|account suspended|account will be closed|account is closed|account closure|close your account|account deactivated|account blocked|verify your account|"
             r"bank security team|phishing|pretending to be your bank|"
             r"guji(?:yo)? link|xaqiiji akoon(?:kaaga)?|iska dhigaya bangiga)\b", active_text
-        ) or (somali_account_threat and somali_link_pressure))),
+        ) or (somali_account_threat and somali_link_pressure)
+          or account_closure_link_data_pressure)),
         ("Bank-detail change request", bool(re.search(
             r"\b(?:update|change|confirm|replace|verify)\s+(?:my\s+|your\s+|the\s+)?"
             r"(?:bank|banking|account|payment)\s+(?:account\s+)?details\b|"
@@ -106,6 +128,8 @@ def detect_manual_risk_signals(event_text: str) -> tuple[list[str], str, list[st
         reasons.append("It refers to changing or confirming bank/payment details; verify independently using a known official contact.")
     if "Impersonation / phishing" in hits:
         reasons.append("It contains language commonly used in account-verification or impersonation messages.")
+    if account_closure_link_data_pressure:
+        reasons.append("It combines an account-closure threat with a link and a request to enter personal information.")
     if "Unknown transaction" in hits:
         reasons.append("It describes a transaction the account holder may not recognize.")
     if "Urgent payment pressure" in hits:

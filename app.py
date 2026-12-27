@@ -912,7 +912,9 @@ def check_and_create_ticket(question: str) -> str | None:
         st.session_state.last_support_error = mask_sensitive_data(save_error)
 
     st.session_state.support_tickets.insert(0, ticket)
-    return ticket_id
+    # Never give the AI a ticket ID unless Supabase confirmed the persistent insert.
+    # A session-only ticket may remain visible locally, but must not be reported as created.
+    return ticket_id if saved else None
 
 def save_interaction(question: str, answer: str, status: str = "Resolved") -> None:
     safe_q = mask_sensitive_data(question)

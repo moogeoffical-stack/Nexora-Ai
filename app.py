@@ -1098,6 +1098,21 @@ def check_and_create_ticket(question: str) -> str | None:
     st.session_state.ticket_attempted = False
 
     should_create, priority = classify_support_issue(question)
+    # Recognize clear Chinese ticket requests locally; avoid an extra Gemini
+    # classification round-trip and use reviewed Chinese confirmation wording.
+    if (
+        not should_create
+        and has_explicit_ticket_request(question)
+        and re.search(r"[\u4e00-\u9fff]", question)
+    ):
+        st.session_state.multilingual_ticket_language = "Chinese"
+        st.session_state.multilingual_ticket_success_label = "支持工单已创建"
+        st.session_state.multilingual_ticket_failure_message = (
+            "尚未创建支持工单。数据库未能确认工单已成功保存，因此无法提供工单编号。"
+            "请稍后重试，或联系该机构的官方客服渠道。"
+        )
+        should_create, priority = True, "NORMAL / SUPPORT REQUEST"
+
     if not should_create:
         decision = detect_multilingual_ticket_intent(question)
         if decision:

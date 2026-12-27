@@ -792,6 +792,7 @@ def update_ticket_delivery(
             params={"ticket_id": f"eq.{ticket_id}"},
             headers={
                 "apikey": SUPABASE_READ_KEY,
+                "Authorization": f"Bearer {SUPABASE_READ_KEY}",
                 "Content-Type": "application/json",
                 "Prefer": "return=minimal",
             },
@@ -815,6 +816,7 @@ def load_cloud_tickets(limit: int = 100) -> tuple[list[dict[str, Any]] | None, s
             f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
             headers={
                 "apikey": SUPABASE_READ_KEY,
+                "Authorization": f"Bearer {SUPABASE_READ_KEY}",
                 "Accept": "application/json",
             },
             params={

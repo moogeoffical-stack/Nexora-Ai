@@ -654,6 +654,18 @@ def run_local_security_checks() -> list[tuple[str, bool, str]]:
         somali_language == "Somali",
         "Somali support requests remain identified as Somali.",
     ))
+    arabic_ticket_prompt = "يرجى إنشاء تذكرة دعم لطلبي بفتح حساب تجاري تجريبي. هذا اختبار فقط."
+    arabic_language = detect_input_language(arabic_ticket_prompt)
+    checks.append((
+        "Arabic language detection",
+        arabic_language == "Arabic",
+        "Arabic-script support requests are identified as Arabic.",
+    ))
+    checks.append((
+        "Arabic ticket request detection",
+        has_explicit_ticket_request(arabic_ticket_prompt),
+        "Explicit Arabic requests to create a support ticket trigger ticket creation.",
+    ))
     other_language = detect_input_language("Bonjour, comment puis-je ouvrir un compte bancaire ?")
     checks.append((
         "Other-language handling",
@@ -1399,7 +1411,7 @@ def ask_nexora_ai(
             if answer:
                 st.session_state.active_model = model_name
                 # The model cannot invent ticket IDs or claim a write that the app did not verify.
-                return enforce_ticket_confirmation(answer, ticket_id)
+                return enforce_ticket_confirmation(answer, ticket_id, detect_input_language(user_prompt))
             last_error = RuntimeError("Gemini wuxuu soo celiyay jawaab madhan.")
         except APIError as err:
             last_error = err

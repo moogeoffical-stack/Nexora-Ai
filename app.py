@@ -833,17 +833,20 @@ def send_test_webhook() -> tuple[bool, str]:
 def update_ticket_delivery(
     ticket_id: str, email_status: str, delivery_status: str
 ) -> tuple[bool, str]:
-    """Update delivery metadata only with the server-side Supabase key."""
+    """Update delivery metadata and verify that exactly one ticket row changed."""
     if not SUPABASE_URL or not SUPABASE_READ_KEY:
         return False, "SUPABASE_SECRET_KEY is not configured for ticket status updates."
     try:
         response = requests.patch(
             f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
-            params={"ticket_id": f"eq.{ticket_id}"},
+            params={
+                "ticket_id": f"eq.{ticket_id}",
+                "select": "ticket_id,email_status,delivery_status",
+            },
             headers={
                 **SUPABASE_READ_HEADERS,
                 "Content-Type": "application/json",
-                "Prefer": "return=minimal",
+                "Prefer": "return=representation",
             },
             json={"email_status": email_status, "delivery_status": delivery_status},
             timeout=15,
@@ -852,6 +855,24 @@ def update_ticket_delivery(
             raise RuntimeError(
                 f"Supabase ticket status update ({response.status_code}): {response.text[:250]}"
             )
+        try:
+            updated_rows = response.json()
+        except ValueError:
+            updated_rows = None
+        if not isinstance(updated_rows, list) or len(updated_rows) != 1:
+            return False, (
+                "Supabase returned success but did not confirm exactly one matching ticket "
+                f"row was updated (rows returned: "
+                f"{len(updated_rows) if isinstance(updated_rows, list) else 'unknown'}). "
+                "Check the server-side key and UPDATE/SELECT permissions; do not change anon RLS."
+            )
+        updated_row = updated_rows[0]
+        if (
+            updated_row.get("ticket_id") != ticket_id
+            or updated_row.get("email_status") != email_status
+            or updated_row.get("delivery_status") != delivery_status
+        ):
+            return False, "Supabase returned a ticket row, but its saved status did not match the requested status."
         return True, ""
     except Exception as exc:
         return False, mask_sensitive_data(str(exc))[:300]

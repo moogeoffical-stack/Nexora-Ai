@@ -1801,6 +1801,28 @@ with tab_chat:
             if message.get("products"):
                 render_product_cards(message["products"])
 
+    # After a new reply is ready, gently scroll the page to the latest chat message.
+    if st.session_state.pop("scroll_to_latest", False):
+        st.components.v1.html(
+            """
+            <script>
+            const scrollToLatestNexoraMessage = () => {
+                const messages = window.parent.document.querySelectorAll(
+                    '[data-testid="stChatMessage"]'
+                );
+                if (messages.length) {
+                    messages[messages.length - 1].scrollIntoView({
+                        behavior: "smooth",
+                        block: "end"
+                    });
+                }
+            };
+            setTimeout(scrollToLatestNexoraMessage, 150);
+            </script>
+            """,
+            height=0,
+        )
+
             # Capture customer feedback on AI answers without storing chat content.
             if message["role"] == "assistant" and message_index > 0:
                 feedback_key = str(message_index)
@@ -1921,6 +1943,8 @@ with tab_chat:
                 })
                 save_interaction(prompt, error_text[:500], status="Error")
     
+        # On the next render, move the mobile/desktop viewport to the new reply.
+        st.session_state["scroll_to_latest"] = True
         st.rerun()
 
 # -------------------- TAB 2: SECURITY, TICKETS & AUDIT LOGS --------------------

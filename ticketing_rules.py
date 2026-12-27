@@ -49,7 +49,11 @@ def parse_multilingual_ticket_intent(payload: str) -> dict[str, object] | None:
     """Validate a model classification. Invalid, ambiguous, or unsafe output fails closed."""
     raw = str(payload or "").strip()
     if raw.startswith("```"):
-        raw = re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", raw, flags=re.IGNORECASE)
+        raw = raw[3:].lstrip()
+        if raw[:4].lower() == "json":
+            raw = raw[4:].lstrip()
+        if raw.endswith("```"):
+            raw = raw[:-3].rstrip()
     try:
         data = json.loads(raw)
     except (TypeError, ValueError):

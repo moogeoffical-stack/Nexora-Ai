@@ -134,8 +134,8 @@ def enforce_ticket_confirmation(
     # Remove any model-generated ticket claim or ID, then supply the exact ID
     # returned by the verified database insert.
     response = re.sub(
-        r"(?im)^.*(?:SUPPORT\s+TICKET\s+CREATED|support\s+ticket.{0,120}"
-        r"(?:created|saved|recorded|opened)|\b(?:TCK|NXR)-[A-Z0-9-]+\b).*$",
+        r"(?im)^.*(?:SUPPORT\\s+TICKET\\s+CREATED|ticket.{0,120}"
+        r"(?:created|saved|recorded|opened)|\\b(?:TCK|NXR)-[A-Z0-9-]+\\b).*$",
         "",
         response,
     )

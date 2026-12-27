@@ -154,6 +154,16 @@ def enforce_ticket_confirmation(
         label = "TIKIDH TAAGEERO WAA LA ABUURAY"
     elif language == "Arabic":
         label = "تم إنشاء تذكرة الدعم"
+        # Use a reviewed Arabic-only confirmation so generated English words
+        # cannot leak into the customer-facing ticket message.
+        response = (
+            "مرحبًا! تم تسجيل طلبك لفتح حساب تجاري بنجاح في سجل تذكرة الدعم التجريبية.\n\n"
+            "يرجى ملاحظة أن هذا الرقم يؤكد حفظ التذكرة في النظام فقط، ولا يعني أن البنك "
+            "قد تلقى إشعارًا أو أن موظف دعم قد تواصل معك، كما لا يؤكد فتح الحساب.\n\n"
+            "لم تُضف إلى قاعدة المعرفة المعتمدة حاليًا متطلبات فتح الحساب التجاري أو "
+            "المدة اللازمة لمعالجته. للحصول على التفاصيل الرسمية، يُرجى التواصل مع "
+            "قنوات الدعم الرسمية لدى المؤسسة."
+        )
     elif language == "Chinese":
         label = "支持工单已创建"
         # Use a reviewed, consistent Chinese confirmation instead of a model-generated

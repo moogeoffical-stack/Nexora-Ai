@@ -12,7 +12,6 @@ from intelligence_center import detect_manual_risk_signals, render_intelligence_
 from ticketing_rules import (
     enforce_ticket_confirmation,
     has_explicit_ticket_request,
-    parse_multilingual_ticket_intent,
 )
 
 import requests
@@ -995,6 +994,59 @@ def load_cloud_tickets(limit: int = 100) -> tuple[list[dict[str, Any]] | None, s
         return rows, ""
     except Exception as exc:
         return None, mask_sensitive_data(str(exc))[:400]
+
+
+
+def parse_multilingual_ticket_intent(payload: str) -> dict[str, object] | None:
+    """Validate multilingual classifier output locally; invalid or unsafe output fails closed."""
+    raw = str(payload or "").strip()
+    if raw.startswith("```"):
+        raw = raw[3:].lstrip()
+        if raw[:4].lower() == "json":
+            raw = raw[4:].lstrip()
+        if raw.endswith("```"):
+            raw = raw[:-3].rstrip()
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    create_ticket = data.get("create_ticket")
+    explicit_request = data.get("explicit_request")
+    if not isinstance(create_ticket, bool) or not isinstance(explicit_request, bool):
+        return None
+    try:
+        confidence = float(data.get("confidence"))
+    except (TypeError, ValueError):
+        return None
+    if not create_ticket or not explicit_request or confidence < 0.92 or confidence > 1:
+        return None
+    language = data.get("language")
+    success_label = data.get("success_label")
+    failure_message = data.get("failure_message")
+    if not all(isinstance(value, str) and value.strip() for value in (language, success_label, failure_message)):
+        return None
+    if len(language) > 40 or len(success_label) > 80 or len(failure_message) > 400:
+        return None
+    for value in (language, success_label, failure_message):
+        if any(token in value for token in ("\\n", "\\r", "```", "**", "[", "]", "<", ">", "http://", "https://")):
+            return None
+    if not language.replace("-", " ").split() or not all(
+        part.isalpha() for part in language.replace("-", " ").split()
+    ):
+        return None
+    ticket_id_pattern = re.compile(r"\\b(?:TCK|NXR)-[A-Z0-9]+(?:-[A-Z0-9]+)*\\b", re.IGNORECASE)
+    if ticket_id_pattern.search(success_label) or ticket_id_pattern.search(failure_message):
+        return None
+    if len(success_label.strip()) < 3 or len(failure_message.strip()) < 20:
+        return None
+    return {
+        "create_ticket": True,
+        "language": language.strip(),
+        "success_label": success_label.strip(),
+        "failure_message": failure_message.strip(),
+    }
 
 
 def detect_multilingual_ticket_intent(question: str) -> dict[str, Any] | None:

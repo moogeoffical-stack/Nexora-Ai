@@ -1399,7 +1399,7 @@ def ask_nexora_ai(
             if answer:
                 st.session_state.active_model = model_name
                 # The model cannot invent ticket IDs or claim a write that the app did not verify.
-                return enforce_ticket_confirmation(answer, ticket_id)
+                return enforce_ticket_confirmation(answer, ticket_id, detect_input_language(user_prompt))
             last_error = RuntimeError("Gemini wuxuu soo celiyay jawaab madhan.")
         except APIError as err:
             last_error = err

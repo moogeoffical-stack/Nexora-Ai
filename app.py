@@ -1840,6 +1840,83 @@ with tab_chat:
                             st.rerun()
 
 
+    # Chat input and processing stay inside the chat tab, keeping the conversation
+    # visible in the same workspace after each submission.
+    # ============================================================
+    # 10. CHAT INPUT & EXECUTION PIPELINE
+    # ============================================================
+    user_input = st.chat_input(
+        f"Message {st.session_state.company_name} or search eBay..."
+    )
+    prompt = quick_prompt or user_input
+    
+    if prompt:
+        st.session_state.messages.append({
+            "role": "user",
+            "content": prompt,
+            "products": [],
+        })
+    
+        threat = detect_security_threat(prompt)
+    
+        if threat:
+            st.session_state.security_events += 1
+            answer = build_security_notice(detect_input_language(prompt))
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": answer,
+                "products": [],
+            })
+            save_interaction(prompt, answer, status="Blocked (Security)")
+        else:
+            try:
+                products = []
+                product_context = ""
+                ticket_id = check_and_create_ticket(prompt)
+                ticket_attempted = bool(st.session_state.get("ticket_attempted"))
+    
+                if looks_like_ebay_request(prompt):
+                    with st.spinner("Searching eBay marketplace..."):
+                        products = search_ebay_listings(prompt, limit=4)
+                        product_context = build_product_summary_for_ai(products)
+    
+                with st.spinner("Nexora AI is thinking..."):
+                    answer = ask_nexora_ai(
+                        prompt,
+                        product_context,
+                        ticket_id=ticket_id,
+                    )
+    
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": answer,
+                    "products": products,
+                })
+                if ticket_id:
+                    status = f"Support Ticket {ticket_id}"
+                elif ticket_attempted:
+                    status = "Ticket Creation Failed"
+                else:
+                    status = "Resolved"
+                save_interaction(prompt, answer, status=status)
+    
+            except Exception as exc:
+                error_text = str(exc)
+                st.session_state.last_app_error = error_text
+                if "429" in error_text or "quota" in error_text.lower() or "RESOURCE_EXHAUSTED" in error_text:
+                    error_message = build_user_error_message(prompt, quota=True)
+                else:
+                    error_message = build_user_error_message(prompt, quota=False)
+    
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": error_message,
+                    "products": [],
+                })
+                save_interaction(prompt, error_text[:500], status="Error")
+    
+        st.rerun()
+
 # -------------------- TAB 2: SECURITY, TICKETS & AUDIT LOGS --------------------
 with tab_analytics:
     st.subheader("📊 Security, Tickets & Interaction Analytics")
@@ -2085,78 +2162,3 @@ with tab_settings:
 
 
 
-# ============================================================
-# 10. CHAT INPUT & EXECUTION PIPELINE
-# ============================================================
-user_input = st.chat_input(
-    f"Message {st.session_state.company_name} or search eBay..."
-)
-prompt = quick_prompt or user_input
-
-if prompt:
-    st.session_state.messages.append({
-        "role": "user",
-        "content": prompt,
-        "products": [],
-    })
-
-    threat = detect_security_threat(prompt)
-
-    if threat:
-        st.session_state.security_events += 1
-        answer = build_security_notice(detect_input_language(prompt))
-        st.session_state.messages.append({
-            "role": "assistant",
-            "content": answer,
-            "products": [],
-        })
-        save_interaction(prompt, answer, status="Blocked (Security)")
-    else:
-        try:
-            products = []
-            product_context = ""
-            ticket_id = check_and_create_ticket(prompt)
-            ticket_attempted = bool(st.session_state.get("ticket_attempted"))
-
-            if looks_like_ebay_request(prompt):
-                with st.spinner("Searching eBay marketplace..."):
-                    products = search_ebay_listings(prompt, limit=4)
-                    product_context = build_product_summary_for_ai(products)
-
-            with st.spinner("Nexora AI is thinking..."):
-                answer = ask_nexora_ai(
-                    prompt,
-                    product_context,
-                    ticket_id=ticket_id,
-                )
-
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": answer,
-                "products": products,
-            })
-            if ticket_id:
-                status = f"Support Ticket {ticket_id}"
-            elif ticket_attempted:
-                status = "Ticket Creation Failed"
-            else:
-                status = "Resolved"
-            save_interaction(prompt, answer, status=status)
-
-        except Exception as exc:
-            error_text = str(exc)
-            st.session_state.last_app_error = error_text
-            if "429" in error_text or "quota" in error_text.lower() or "RESOURCE_EXHAUSTED" in error_text:
-                error_message = build_user_error_message(prompt, quota=True)
-            else:
-                error_message = build_user_error_message(prompt, quota=False)
-
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": error_message,
-                "products": [],
-            })
-            save_interaction(prompt, error_text[:500], status="Error")
-
-    st.rerun()
-    

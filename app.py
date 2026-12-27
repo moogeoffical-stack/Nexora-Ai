@@ -1,5 +1,6 @@
 import base64
 import datetime as dt
+import json
 import os
 import re
 import time
@@ -986,7 +987,7 @@ def detect_multilingual_ticket_intent(question: str) -> dict[str, Any] | None:
             "submit, register, or record a support ticket for their issue. A complaint, question, "
             "request for help, or asking HOW to create a ticket is NOT enough. "
             "When uncertain, set create_ticket=false. Do not include personal data or quote the message.\n"
-            f"<customer_message>\n{safe_question}\n</customer_message>"
+            f"Customer message as a JSON string: {json.dumps(safe_question, ensure_ascii=False)}"
         )
         response = st.session_state.gemini_client.models.generate_content(
             model=st.session_state.active_model or PRIMARY_MODEL,
@@ -1461,8 +1462,10 @@ def ask_nexora_ai(
     )
     if ticket_id:
         final_prompt += (
-            f"\n\n[SUPPORT TICKET CREATED: {ticket_id}. "
-            "This record does not prove that a bank or human support team was notified.]"
+            f"\n\n[VERIFIED SUPPORT TICKET RECORD: {ticket_id}. "
+            "The application will add the localized ticket confirmation. Do not repeat the ticket ID "
+            "or independently claim ticket creation. This record does not prove that a bank or human "
+            "support team was notified.]"
         )
     if product_context:
         final_prompt += f"\n\nVerified eBay API results:\n{product_context}"
@@ -2029,8 +2032,8 @@ if prompt:
         try:
             products = []
             product_context = ""
-            ticket_attempted, _ticket_priority = classify_support_issue(prompt)
             ticket_id = check_and_create_ticket(prompt)
+            ticket_attempted = bool(st.session_state.get("ticket_attempted"))
 
             if looks_like_ebay_request(prompt):
                 with st.spinner("Searching eBay marketplace..."):

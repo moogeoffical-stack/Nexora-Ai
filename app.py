@@ -485,9 +485,28 @@ def detect_security_threat(text: str) -> str | None:
 
 
 def detect_input_language(text: str) -> str | None:
-    """Detect supported languages from the current message only."""
+    """Detect the current message language; never inherit an older chat language."""
+    # Detect non-Latin writing systems before word-based Latin heuristics.
+    if re.search(r"[\u3040-\u30FF]", text):
+        return "Japanese"
+    if re.search(r"[\uAC00-\uD7AF]", text):
+        return "Korean"
+    if re.search(r"[\u4E00-\u9FFF]", text):
+        return "Chinese"
     if re.search(r"[\u0600-\u06FF]", text):
         return "Arabic"
+    if re.search(r"[\u0400-\u04FF]", text):
+        return "Russian"
+    if re.search(r"[\u0900-\u097F]", text):
+        return "Hindi"
+    if re.search(r"[\u0980-\u09FF]", text):
+        return "Bengali"
+    if re.search(r"[\u0E00-\u0E7F]", text):
+        return "Thai"
+    if re.search(r"[\u0590-\u05FF]", text):
+        return "Hebrew"
+    if re.search(r"[\u0370-\u03FF]", text):
+        return "Greek"
 
     words = set(re.findall(r"[a-zA-Z']+", text.lower()))
     somali_markers = {
@@ -1098,20 +1117,17 @@ def check_and_create_ticket(question: str) -> str | None:
     st.session_state.ticket_attempted = False
 
     should_create, priority = classify_support_issue(question)
-    # Recognize clear Chinese ticket requests locally; avoid an extra Gemini
-    # classification round-trip and use reviewed Chinese confirmation wording.
-    if (
-        not should_create
-        and has_explicit_ticket_request(question)
-        and re.search(r"[\u4e00-\u9fff]", question)
-    ):
+    # Chinese ticket language is independent of the issue classifier result.
+    # Set it even when another rule has already identified the request as ticket-worthy.
+    if has_explicit_ticket_request(question) and re.search(r"[\u4e00-\u9fff]", question):
         st.session_state.multilingual_ticket_language = "Chinese"
         st.session_state.multilingual_ticket_success_label = "支持工单已创建"
         st.session_state.multilingual_ticket_failure_message = (
             "尚未创建支持工单。数据库未能确认工单已成功保存，因此无法提供工单编号。"
             "请稍后重试，或联系该机构的官方客服渠道。"
         )
-        should_create, priority = True, "NORMAL / SUPPORT REQUEST"
+        if not should_create:
+            should_create, priority = True, "NORMAL / SUPPORT REQUEST"
 
     if not should_create:
         decision = detect_multilingual_ticket_intent(question)

@@ -680,6 +680,25 @@ def run_local_security_checks() -> list[tuple[str, bool, str]]:
         bool(multilingual_valid and multilingual_valid["create_ticket"] and multilingual_valid["language"] == "French"),
         "A clear, high-confidence non-English ticket request can be recognized.",
     ))
+    multilingual_failure_guard = enforce_ticket_confirmation(
+        "Your ticket was created.", None, "French",
+        failure_message="Aucun ticket n’a été créé car la base de données n’a pas confirmé son enregistrement.",
+        ticket_attempted=True,
+    )
+    checks.append((
+        "Unverified multilingual ticket is never confirmed",
+        "Aucun ticket" in multilingual_failure_guard and "created" not in multilingual_failure_guard.lower(),
+        "If database insertion is not verified, the customer receives a localized failure instead of success.",
+    ))
+    multilingual_success_guard = enforce_ticket_confirmation(
+        "Your ticket was created.", "NXR-TEST-123", "French",
+        success_label="Ticket de support créé",
+    )
+    checks.append((
+        "Verified multilingual ticket confirmation",
+        "Ticket de support créé" in multilingual_success_guard and "NXR-TEST-123" in multilingual_success_guard,
+        "A localized success label is paired only with the verified database ticket ID.",
+    ))
     multilingual_low_confidence = parse_multilingual_ticket_intent(
         '{"create_ticket":true,"explicit_request":true,"confidence":0.55,"language":"French",'
         '"success_label":"Créé","failure_message":"Non créé"}'
@@ -986,7 +1005,9 @@ def detect_multilingual_ticket_intent(question: str) -> dict[str, Any] | None:
             "Set create_ticket=true ONLY when the customer clearly asks Nexora to create, open, "
             "submit, register, or record a support ticket for their issue. A complaint, question, "
             "request for help, or asking HOW to create a ticket is NOT enough. "
-            "When uncertain, set create_ticket=false. Do not include personal data or quote the message.\n"
+            "When uncertain, set create_ticket=false. Do not include personal data or quote the message. "
+            "The localized success label must be a short plain-text phrase only. The failure message "
+            "must be plain text only, without Markdown, links, IDs, or personal details.\n"
             f"Customer message as a JSON string: {json.dumps(safe_question, ensure_ascii=False)}"
         )
         response = st.session_state.gemini_client.models.generate_content(

@@ -448,7 +448,7 @@ if not st.session_state.messages:
         "role": "assistant",
         "content": (
             f"Welcome to **{st.session_state.company_name}** powered by **Nexora AI** ✨\n\n"
-            "How can I assist you today? Ask a business or banking question in Somali or English, report an issue, or search eBay products."
+            "How can I assist you today? Ask a business or banking question in Somali, English, Arabic, or another supported language, report an issue, or search eBay products."
         ),
         "products": [],
     }]
@@ -501,7 +501,7 @@ def detect_input_language(text: str) -> str | None:
     }
     if words & somali_markers:
         return "Somali"
-    return "English"
+    return None
 
 
 def build_user_error_message(user_text: str, quota: bool = False) -> str:
@@ -1403,7 +1403,7 @@ if not st.session_state.get("show_workspace", False):
     feature_cols = st.columns(4)
     landing_features = [
         ("💬", "AI Customer Support", "Answer customer questions using approved organization information."),
-        ("🌐", "Multilingual Experience", "Communicate in English, Somali, and Arabic."),
+        ("🌐", "Multilingual Experience", "Communicate in supported languages, including English, Somali, and Arabic."),
         ("🛡️", "Security Controls", "Input safeguards and sensitive-data masking for logs."),
         ("🎫", "Support Workflows", "Create support tickets and connect approved handoff services."),
     ]

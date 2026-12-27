@@ -336,6 +336,11 @@ SUPABASE_URL = get_secret("SUPABASE_URL")
 SUPABASE_KEY = get_secret("SUPABASE_ANON_KEY") or get_secret("SUPABASE_KEY")
 # Read audit history only with a server-side secret key; never expose it in the UI.
 SUPABASE_READ_KEY = get_secret("SUPABASE_SECRET_KEY") or get_secret("SUPABASE_SERVICE_ROLE_KEY")
+# New sb_secret_* keys are not JWTs and must be sent on apikey only.
+# Legacy service_role keys are JWTs and also need the Bearer header.
+SUPABASE_READ_HEADERS = {"apikey": SUPABASE_READ_KEY} if SUPABASE_READ_KEY else {}
+if SUPABASE_READ_KEY.startswith("eyJ") and SUPABASE_READ_KEY.count(".") == 2:
+    SUPABASE_READ_HEADERS["Authorization"] = f"Bearer {SUPABASE_READ_KEY}"
 SUPPORT_WEBHOOK_URL = get_secret("SUPPORT_WEBHOOK_URL")
 GMAIL_CLIENT_ID = get_secret("GMAIL_CLIENT_ID")
 GMAIL_CLIENT_SECRET = get_secret("GMAIL_CLIENT_SECRET")
@@ -808,8 +813,7 @@ def update_ticket_delivery(
             f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
             params={"ticket_id": f"eq.{ticket_id}"},
             headers={
-                "apikey": SUPABASE_READ_KEY,
-                "Authorization": f"Bearer {SUPABASE_READ_KEY}",
+                **SUPABASE_READ_HEADERS,
                 "Content-Type": "application/json",
                 "Prefer": "return=minimal",
             },
@@ -832,8 +836,7 @@ def load_cloud_tickets(limit: int = 100) -> tuple[list[dict[str, Any]] | None, s
         response = requests.get(
             f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_tickets",
             headers={
-                "apikey": SUPABASE_READ_KEY,
-                "Authorization": f"Bearer {SUPABASE_READ_KEY}",
+                **SUPABASE_READ_HEADERS,
                 "Accept": "application/json",
             },
             params={
@@ -1002,7 +1005,7 @@ def load_cloud_audit_logs(limit: int = 100) -> tuple[list[dict[str, Any]] | None
         response = requests.get(
             f"{SUPABASE_URL.rstrip('/')}/rest/v1/nexora_logs",
             headers={
-                "apikey": SUPABASE_READ_KEY,
+                **SUPABASE_READ_HEADERS,
                 "Accept": "application/json",
             },
             params={

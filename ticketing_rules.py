@@ -81,7 +81,7 @@ def parse_multilingual_ticket_intent(payload: str) -> dict[str, object] | None:
         return None
     # These strings are rendered to customers; accept plain localized text only.
     for value in (language, success_label, failure_message):
-        if any(token in value for token in ("\\n", "\\r", "```", "**", "[", "]", "<", ">", "http://", "https://")):
+        if any(token in value for value in ("\n", "\r", "```", "**", "[", "]", "<", ">", "http://", "https://")):
             return None
     if len(success_label.strip()) < 3 or len(failure_message.strip()) < 20:
         return None

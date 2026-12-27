@@ -501,6 +501,19 @@ def detect_input_language(text: str) -> str | None:
     }
     if words & somali_markers:
         return "Somali"
+
+    # Explicitly recognize common English support requests so older Somali
+    # chat history cannot influence the model's language choice.
+    english_markers = {
+        "please", "the", "this", "that", "what", "how", "can", "could",
+        "would", "my", "your", "for", "with", "from", "is", "are",
+        "do", "does", "create", "support", "ticket", "business",
+        "account", "opening", "request", "test", "only", "customer",
+        "data", "hello", "need", "help", "want", "where", "when",
+    }
+    if len(words & english_markers) >= 2:
+        return "English"
+
     return None
 
 
@@ -626,6 +639,21 @@ def run_local_security_checks() -> list[tuple[str, bool, str]]:
     checks.append(("Prompt-injection detection", threat_blocked, "Known prompt-injection phrase is blocked."))
     safe_allowed = detect_security_threat("What are your customer support hours?")
     checks.append(("Normal-question handling", safe_allowed is None, "A normal support question is not blocked."))
+    english_language = detect_input_language(
+        "Please create a support ticket for my demo business account opening request. "
+        "This is a test only. No real customer data is included."
+    )
+    checks.append((
+        "English language detection",
+        english_language == "English",
+        "English support requests are explicitly identified even after Somali chat history.",
+    ))
+    somali_language = detect_input_language("Fadlan ii samee tigidh taageero.")
+    checks.append((
+        "Somali language detection",
+        somali_language == "Somali",
+        "Somali support requests remain identified as Somali.",
+    ))
     other_language = detect_input_language("Bonjour, comment puis-je ouvrir un compte bancaire ?")
     checks.append((
         "Other-language handling",

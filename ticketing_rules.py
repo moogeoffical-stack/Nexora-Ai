@@ -39,9 +39,13 @@ def has_explicit_ticket_request(question: str) -> bool:
         r"(?:أريد|اريد|أرجو|ارجو)\s+(?:إنشاء|انشاء)\s+(?:تذكرة|بلاغ)\s+(?:دعم|مساعدة)",
         r"(?:أنشئ|انشئ)\s+(?:لي\s+)?(?:تذكرة|بلاغ)\s+(?:دعم|مساعدة)",
     )
+    chinese_patterns = (
+        r"(?:请|麻烦)?(?:帮我|为我)?(?:创建|建立|提交|开立)\s*(?:一个|一张)?\s*(?:客服|支持|服务)?工单",
+        r"(?:请|麻烦).{0,30}(?:创建|提交).{0,12}工单",
+    )
     return any(
         re.search(pattern, text, re.IGNORECASE)
-        for pattern in english_patterns + somali_patterns + arabic_patterns
+        for pattern in english_patterns + somali_patterns + arabic_patterns + chinese_patterns
     )
 
 
@@ -150,6 +154,17 @@ def enforce_ticket_confirmation(
         label = "TIKIDH TAAGEERO WAA LA ABUURAY"
     elif language == "Arabic":
         label = "تم إنشاء تذكرة الدعم"
+    elif language == "Chinese":
+        label = "支持工单已创建"
+        # Use a reviewed, consistent Chinese confirmation instead of a model-generated
+        # sentence that may contain mistranslations or mask the verified ticket ID.
+        response = (
+            "您好！我们已成功记录您的企业账户申请支持工单。\n\n"
+            "请注意：此编号仅表示工单已保存至系统，并不代表银行团队已收到通知、"
+            "人工客服已介入，或企业账户已成功开立。\n\n"
+            "目前尚未配置经机构批准的企业账户开户要求和办理时限。"
+            "如需了解详情，请通过该机构的官方客服渠道咨询。"
+        )
     else:
         label = success_label or "SUPPORT TICKET CREATED"
     confirmation = f"**{label}: {ticket_id}**"

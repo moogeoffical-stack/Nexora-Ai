@@ -16,6 +16,7 @@ _TICKET_CLAIM_PATTERNS = (
     ),
     re.compile(r"\bSUPPORT\s+TICKET\s+CREATED\b", re.IGNORECASE),
     re.compile(r"(?:تم\s+)?(?:إنشاء|انشاء|حفظ|تسجيل)\s+(?:تذكرة|بلاغ)\s+(?:دعم|مساعدة)", re.IGNORECASE),
+    re.compile(r"لم\s+يتم\s+(?:إنشاء|انشاء)\s+(?:تذكرة|بلاغ)\s+(?:دعم|مساعدة)", re.IGNORECASE),
 )
 
 

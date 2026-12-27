@@ -8,6 +8,7 @@ from email.message import EmailMessage
 from typing import Any
 
 from intelligence_center import render_intelligence_center
+from ticketing_rules import enforce_ticket_confirmation, has_explicit_ticket_request
 
 import requests
 import streamlit as st
@@ -624,6 +625,9 @@ def classify_support_issue(question: str) -> tuple[bool, str]:
     ))
     if lost_card_request or any(term in q for term in urgent_terms):
         return True, "HIGH / URGENT"
+    # Create ordinary-priority tickets only when the customer explicitly asks.
+    if has_explicit_ticket_request(question):
+        return True, "NORMAL / SUPPORT REQUEST"
     if any(term in q for term in human_terms):
         return True, "NORMAL / HUMAN HANDOFF"
     return False, ""
@@ -1289,7 +1293,8 @@ def ask_nexora_ai(
             answer = (response.text or "").strip()
             if answer:
                 st.session_state.active_model = model_name
-                return answer
+                # The model cannot invent ticket IDs or claim a write that the app did not verify.
+                return enforce_ticket_confirmation(answer, ticket_id)
             last_error = RuntimeError("Gemini wuxuu soo celiyay jawaab madhan.")
         except APIError as err:
             last_error = err

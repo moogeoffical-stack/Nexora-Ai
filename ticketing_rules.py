@@ -1,3 +1,4 @@
+import json
 import re
 
 
@@ -44,8 +45,51 @@ def has_explicit_ticket_request(question: str) -> bool:
     )
 
 
+def parse_multilingual_ticket_intent(payload: str) -> dict[str, object] | None:
+    """Validate a model classification. Invalid, ambiguous, or unsafe output fails closed."""
+    raw = str(payload or "").strip()
+    if raw.startswith("```"):
+        raw = re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", raw, flags=re.IGNORECASE)
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    create_ticket = data.get("create_ticket")
+    explicit_request = data.get("explicit_request")
+    if not isinstance(create_ticket, bool) or not isinstance(explicit_request, bool):
+        return None
+    try:
+        confidence = float(data.get("confidence"))
+    except (TypeError, ValueError):
+        return None
+    if create_ticket and (not explicit_request or confidence < 0.92 or confidence > 1):
+        return None
+    if not create_ticket:
+        return None
+    language = data.get("language")
+    success_label = data.get("success_label")
+    failure_message = data.get("failure_message")
+    if not all(isinstance(value, str) and value.strip() for value in (language, success_label, failure_message)):
+        return None
+    if len(language) > 40 or len(success_label) > 80 or len(failure_message) > 400:
+        return None
+    return {
+        "create_ticket": True,
+        "language": language.strip(),
+        "success_label": success_label.strip(),
+        "failure_message": failure_message.strip(),
+    }
+
+
 def enforce_ticket_confirmation(
-    answer: str, ticket_id: str | None, language: str | None = None
+    answer: str,
+    ticket_id: str | None,
+    language: str | None = None,
+    success_label: str | None = None,
+    failure_message: str | None = None,
+    ticket_attempted: bool = False,
 ) -> str:
     """Only expose a ticket confirmation/ID when the database insert was verified."""
     response = str(answer or "").strip()
@@ -55,7 +99,7 @@ def enforce_ticket_confirmation(
     )
 
     if not ticket_id:
-        if contains_creation_claim or contains_ticket_id:
+        if ticket_attempted or contains_creation_claim or contains_ticket_id:
             if language == "Arabic":
                 return (
                     "لم يتم إنشاء تذكرة دعم. لم تؤكد قاعدة البيانات حفظ التذكرة بنجاح، "
@@ -68,6 +112,8 @@ def enforce_ticket_confirmation(
                     "si guul leh loo kaydiyay, sidaas darteed lambar tikidh lama bixin karo. "
                     "Fadlan mar kale isku day ama la xiriir taageerada rasmiga ah ee hay'adda."
                 )
+            if failure_message:
+                return failure_message
             return (
                 "No support ticket has been created. The database did not confirm "
                 "a successful ticket record, so no ticket ID can be provided. "
@@ -84,5 +130,11 @@ def enforce_ticket_confirmation(
         response,
     )
     response = _TICKET_ID_RE.sub("", response).strip()
-    confirmation = f"**SUPPORT TICKET CREATED: {ticket_id}**"
+    if language == "Somali":
+        label = "TIKIDH TAAGEERO WAA LA ABUURAY"
+    elif language == "Arabic":
+        label = "تم إنشاء تذكرة الدعم"
+    else:
+        label = success_label or "SUPPORT TICKET CREATED"
+    confirmation = f"**{label}: {ticket_id}**"
     return f"{confirmation}\n\n{response}".strip()

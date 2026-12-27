@@ -1872,15 +1872,18 @@ with tab_chat:
             try:
                 products = []
                 product_context = ""
-                ticket_id = check_and_create_ticket(prompt)
-                ticket_attempted = bool(st.session_state.get("ticket_attempted"))
-    
-                if looks_like_ebay_request(prompt):
-                    with st.spinner("Searching eBay marketplace..."):
-                        products = search_ebay_listings(prompt, limit=4)
-                        product_context = build_product_summary_for_ai(products)
-    
+
+                # Show the compact progress indicator during the full request,
+                # including multilingual ticket-intent checks that may call Gemini.
                 with st.spinner("Nexora AI is thinking..."):
+                    ticket_id = check_and_create_ticket(prompt)
+                    ticket_attempted = bool(st.session_state.get("ticket_attempted"))
+
+                    if looks_like_ebay_request(prompt):
+                        with st.spinner("Searching eBay marketplace..."):
+                            products = search_ebay_listings(prompt, limit=4)
+                            product_context = build_product_summary_for_ai(products)
+
                     answer = ask_nexora_ai(
                         prompt,
                         product_context,

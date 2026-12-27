@@ -1319,7 +1319,7 @@ def ask_nexora_ai(
     final_prompt = (
         f"[CURRENT RESPONSE LANGUAGE: {language_instruction} "
         "Ignore the language of earlier turns when choosing the response language. "
-        "Follow an explicit output-language request in the current message if one is present.]\\n\\n"
+        "Follow an explicit output-language request in the current message if one is present.]\n\n"
         f"{user_prompt}"
     )
     if ticket_id:

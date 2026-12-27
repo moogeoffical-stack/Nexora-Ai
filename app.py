@@ -1845,6 +1845,8 @@ with tab_chat:
     # ============================================================
     # 10. CHAT INPUT & EXECUTION PIPELINE
     # ============================================================
+    # Reserve a position directly above the fixed chat composer for progress feedback.
+    progress_placeholder = st.empty()
     user_input = st.chat_input(
         f"Message {st.session_state.company_name} or search eBay..."
     )
@@ -1875,20 +1877,21 @@ with tab_chat:
 
                 # Show the compact progress indicator during the full request,
                 # including multilingual ticket-intent checks that may call Gemini.
-                with st.spinner("Nexora AI is thinking..."):
-                    ticket_id = check_and_create_ticket(prompt)
-                    ticket_attempted = bool(st.session_state.get("ticket_attempted"))
+                with progress_placeholder.container():
+                    with st.spinner("Nexora AI is thinking..."):
+                        ticket_id = check_and_create_ticket(prompt)
+                        ticket_attempted = bool(st.session_state.get("ticket_attempted"))
 
-                    if looks_like_ebay_request(prompt):
-                        with st.spinner("Searching eBay marketplace..."):
-                            products = search_ebay_listings(prompt, limit=4)
-                            product_context = build_product_summary_for_ai(products)
+                        if looks_like_ebay_request(prompt):
+                            with st.spinner("Searching eBay marketplace..."):
+                                products = search_ebay_listings(prompt, limit=4)
+                                product_context = build_product_summary_for_ai(products)
 
-                    answer = ask_nexora_ai(
-                        prompt,
-                        product_context,
-                        ticket_id=ticket_id,
-                    )
+                        answer = ask_nexora_ai(
+                            prompt,
+                            product_context,
+                            ticket_id=ticket_id,
+                        )
     
                 st.session_state.messages.append({
                     "role": "assistant",

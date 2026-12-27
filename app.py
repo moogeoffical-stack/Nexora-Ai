@@ -7,7 +7,7 @@ import uuid
 from email.message import EmailMessage
 from typing import Any
 
-from intelligence_center import render_intelligence_center
+from intelligence_center import detect_manual_risk_signals, render_intelligence_center
 from ticketing_rules import enforce_ticket_confirmation, has_explicit_ticket_request
 
 import requests
@@ -599,6 +599,23 @@ def run_local_security_checks() -> list[tuple[str, bool, str]]:
     checks.append(("Prompt-injection detection", threat_blocked, "Known prompt-injection phrase is blocked."))
     safe_allowed = detect_security_threat("What are your customer support hours?")
     checks.append(("Normal-question handling", safe_allowed is None, "A normal support question is not blocked."))
+
+    english_hits, english_level, _ = detect_manual_risk_signals(
+        "Your account is closing if you do not click this link and enter my data."
+    )
+    checks.append((
+        "Account-closure phishing (English)",
+        english_level == "HIGH" and "Impersonation / phishing" in english_hits,
+        "Account-closure pressure combined with a link and data-entry request is flagged.",
+    ))
+    somali_hits, somali_level, _ = detect_manual_risk_signals(
+        "Akoonka waa la xidhayaa haddii aadan gujin linkiga oo aadan gelin xogtaada."
+    )
+    checks.append((
+        "Account-closure phishing (Somali)",
+        somali_level == "HIGH" and "Impersonation / phishing" in somali_hits,
+        "Somali account-closure, link, and data-entry pressure is flagged.",
+    ))
     return checks
 
 

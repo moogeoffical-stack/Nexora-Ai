@@ -581,13 +581,13 @@ def mask_sensitive_data(text: str) -> str:
         text,
     )
     text = re.sub(
-        r"(?i)\\b(furaha\\s+sirta(?:\\s+ah)?|lambarka\\s+sirta(?:\\s+ah)?|koodhka\\s+xaqiijinta)\\s+(?:waa|waxa\\s+weeye|is|:|=)\\s+[^\\s,;.!?]+",
-        r"\\1 [REDACTED-CREDENTIAL]",
+        r"(?i)\b(furaha\s+sirta(?:\s+ah)?|lambarka\s+sirta(?:\s+ah)?|koodhka\s+xaqiijinta)\s+(?:waa|waxa\s+weeye|is|:|=)\s+[^\s,;.!?]+",
+        r"\1 [REDACTED-CREDENTIAL]",
         text,
     )
     text = re.sub(
-        r"(كلمة\\s+المرور|الرقم\\s+السري|رمز\\s+التحقق)\\s*(?:هو|هي|:|=)\\s*[^\\s،,;.!؟]+",
-        r"\\1 [REDACTED-CREDENTIAL]",
+        r"(كلمة\s+المرور|الرقم\s+السري|رمز\s+التحقق)\s*(?:هو|هي|:|=)\s*[^\s،,;.!؟]+",
+        r"\1 [REDACTED-CREDENTIAL]",
         text,
     )
     return text

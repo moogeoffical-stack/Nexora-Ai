@@ -1801,28 +1801,6 @@ with tab_chat:
             if message.get("products"):
                 render_product_cards(message["products"])
 
-    # After a new reply is ready, gently scroll the page to the latest chat message.
-    if st.session_state.pop("scroll_to_latest", False):
-        st.components.v1.html(
-            """
-            <script>
-            const scrollToLatestNexoraMessage = () => {
-                const messages = window.parent.document.querySelectorAll(
-                    '[data-testid="stChatMessage"]'
-                );
-                if (messages.length) {
-                    messages[messages.length - 1].scrollIntoView({
-                        behavior: "smooth",
-                        block: "end"
-                    });
-                }
-            };
-            setTimeout(scrollToLatestNexoraMessage, 150);
-            </script>
-            """,
-            height=0,
-        )
-
             # Capture customer feedback on AI answers without storing chat content.
             if message["role"] == "assistant" and message_index > 0:
                 feedback_key = str(message_index)
@@ -1861,6 +1839,28 @@ with tab_chat:
                             )
                             st.rerun()
 
+
+    # After a new reply is ready, gently scroll the page to the latest chat message.
+    if st.session_state.pop("scroll_to_latest", False):
+        st.components.v1.html(
+            """
+            <script>
+            const scrollToLatestNexoraMessage = () => {
+                const messages = window.parent.document.querySelectorAll(
+                    '[data-testid="stChatMessage"]'
+                );
+                if (messages.length) {
+                    messages[messages.length - 1].scrollIntoView({
+                        behavior: "smooth",
+                        block: "end"
+                    });
+                }
+            };
+            setTimeout(scrollToLatestNexoraMessage, 150);
+            </script>
+            """,
+            height=0,
+        )
 
     # Chat input and processing stay inside the chat tab, keeping the conversation
     # visible in the same workspace after each submission.

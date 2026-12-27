@@ -83,6 +83,10 @@ def parse_multilingual_ticket_intent(payload: str) -> dict[str, object] | None:
     for value in (language, success_label, failure_message):
         if any(token in value for value in ("\n", "\r", "```", "**", "[", "]", "<", ">", "http://", "https://")):
             return None
+    if not re.fullmatch(r"[^\\W\\d_]+(?:[ -][^\\W\\d_]+)*", language, flags=re.UNICODE):
+        return None
+    if _TICKET_ID_RE.search(success_label) or _TICKET_ID_RE.search(failure_message):
+        return None
     if len(success_label.strip()) < 3 or len(failure_message.strip()) < 20:
         return None
     return {

@@ -1829,6 +1829,7 @@ if prompt:
         try:
             products = []
             product_context = ""
+            ticket_attempted, _ticket_priority = classify_support_issue(prompt)
             ticket_id = check_and_create_ticket(prompt)
 
             if looks_like_ebay_request(prompt):
@@ -1848,7 +1849,12 @@ if prompt:
                 "content": answer,
                 "products": products,
             })
-            status = f"Support Ticket {ticket_id}" if ticket_id else "Resolved"
+            if ticket_id:
+                status = f"Support Ticket {ticket_id}"
+            elif ticket_attempted:
+                status = "Ticket Creation Failed"
+            else:
+                status = "Resolved"
             save_interaction(prompt, answer, status=status)
 
         except Exception as exc:

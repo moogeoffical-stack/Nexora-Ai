@@ -1,0 +1,113 @@
+"""Optional, fail-closed Google OIDC access gate for Nexora AI."""
+
+from collections.abc import Iterable
+
+
+def normalize_allowed_emails(values: object) -> set[str]:
+    """Return a normalized email allowlist from a list/tuple or comma-separated string."""
+    if isinstance(values, str):
+        candidates = values.split(",")
+    elif isinstance(values, Iterable):
+        candidates = values
+    else:
+        candidates = ()
+
+    return {
+        str(value).strip().casefold()
+        for value in candidates
+        if str(value).strip() and "@" in str(value).strip()
+    }
+
+
+def is_allowed_identity(
+    email: object,
+    email_verified: object,
+    subject: object,
+    allowed_emails: object,
+) -> bool:
+    """Require a verified OIDC identity and an explicit email allowlist match."""
+    normalized_email = str(email or "").strip().casefold()
+    verified = email_verified is True or str(email_verified).strip().casefold() == "true"
+    stable_subject = str(subject or "").strip()
+    return bool(
+        normalized_email
+        and verified
+        and stable_subject
+        and normalized_email in normalize_allowed_emails(allowed_emails)
+    )
+
+
+def require_nexora_access(st) -> None:
+    """
+    Enforce Google OIDC when [nexora_auth].enabled is true.
+
+    Authentication remains disabled until the owner adds Google OIDC credentials
+    and an explicit allowlist to Streamlit Secrets. When enabled, missing or
+    unapproved identity data is denied by default.
+    """
+    try:
+        auth_config = st.secrets.get("nexora_auth", {})
+    except Exception:
+        auth_config = {}
+
+    if not hasattr(auth_config, "get"):
+        auth_config = {}
+
+    if "enabled" not in auth_config:
+        return
+
+    enabled_value = auth_config.get("enabled")
+    if enabled_value is False or str(enabled_value).strip().casefold() in {
+        "false", "0", "no", "off", ""
+    }:
+        return
+
+    allowed_emails = normalize_allowed_emails(auth_config.get("allowed_emails", []))
+    if not allowed_emails:
+        st.error(
+            "Nexora access is locked: add at least one approved email to "
+            "the server-side [nexora_auth].allowed_emails setting."
+        )
+        st.stop()
+
+    login = getattr(st, "login", None)
+    logout = getattr(st, "logout", None)
+    user = getattr(st, "user", None)
+
+    if not callable(login) or user is None:
+        st.error(
+            "Google sign-in is enabled, but this Streamlit deployment does not "
+            "expose the required built-in authentication API. Update and verify "
+            "the Streamlit version before enabling access."
+        )
+        st.stop()
+
+    if not bool(getattr(user, "is_logged_in", False)):
+        st.info("Sign in with an approved Google account to continue.")
+        if st.button("Continue with Google", type="primary", use_container_width=True):
+            try:
+                login()
+            except Exception:
+                st.error(
+                    "Google sign-in is not configured correctly. Check the "
+                    "server-side [auth] settings and Google redirect URI."
+                )
+        st.stop()
+
+    if not is_allowed_identity(
+        email=getattr(user, "email", ""),
+        email_verified=getattr(user, "email_verified", False),
+        subject=getattr(user, "sub", ""),
+        allowed_emails=allowed_emails,
+    ):
+        st.error(
+            "Access denied. This Google account is not on Nexora's approved "
+            "access list. Contact the Nexora administrator."
+        )
+        if callable(logout) and st.button("Sign out"):
+            logout()
+        st.stop()
+
+    if callable(logout) and st.sidebar.button("Sign out", key="nexora_sign_out"):
+        logout()
+        st.stop()

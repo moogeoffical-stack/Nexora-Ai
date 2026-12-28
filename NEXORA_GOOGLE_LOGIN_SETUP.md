@@ -1,6 +1,6 @@
 # Nexora AI — Google Login and Access-Control Plan
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-28
 
 ## Decision
 
@@ -84,6 +84,31 @@ Before multiple organizations use the same deployment:
 - Streamlit authentication guide: https://docs.streamlit.io/develop/concepts/connections/authentication
 - Streamlit `st.login` API: https://docs.streamlit.io/develop/api-reference/user/st.login
 
-## Status
+## Implemented in the feature branch
 
-Planning/documentation only. This file does not enable login, create Google credentials, change Supabase policies, or make the application production-ready.
+- Added an optional Google OIDC access gate in `nexora_auth.py`.
+- The gate is inactive unless `[nexora_auth].enabled = true` is explicitly set in Streamlit Secrets.
+- When enabled, the gate requires a signed-in Google identity, a verified email claim, a stable OIDC subject, and an exact match against the server-side email allowlist.
+- Empty allowlists and unknown/unverified identities are denied by default.
+- Added unit tests for allowlist normalization and allow/deny decisions.
+- Added the authentication module to the GitHub Actions syntax checks.
+
+## Owner setup required before enabling
+
+Add the Google OIDC `[auth]` settings shown above, then add this separate section to Streamlit Secrets. Replace the placeholder with the owner's exact Google email address:
+
+```toml
+[nexora_auth]
+enabled = true
+allowed_emails = ["OWNER_GOOGLE_EMAIL@example.com"]
+```
+
+Do not put the email allowlist in GitHub or in app code. Add other approved people only after the owner confirms their exact email addresses. Do not enable this setting until Google OIDC credentials and the redirect URI have been tested.
+
+## Current limitations
+
+- The feature branch does not enable login in the deployed app by itself.
+- Google credentials and the allowlist must be configured by the owner in Streamlit Secrets; ChatGPT cannot safely create or insert these private credentials.
+- This is an authentication gate and a basic email allowlist, not full role-based authorization or multi-tenant isolation.
+- Supabase RLS is unchanged. Do not use real customer/bank data or call the app production-ready until server-side role checks, tenant isolation, and institutional security review are completed.
+- No Supabase policies, API keys, webhook secrets, Gmail credentials, or existing integrations were changed.

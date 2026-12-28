@@ -15,6 +15,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Check Python syntax
-        run: python -m py_compile app.py intelligence_center.py tests/test_intelligence_center.py
+        run: python -m py_compile app.py nexora_auth.py intelligence_center.py tests/test_intelligence_center.py tests/test_nexora_auth.py
       - name: Run deterministic risk-triage regression tests
         run: python -m unittest discover -s tests -v

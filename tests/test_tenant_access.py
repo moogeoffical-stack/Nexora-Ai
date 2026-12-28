@@ -1,0 +1,133 @@
+"""Unit tests for Nexora's fail-closed tenant membership primitives."""
+import unittest
+
+from tenant_access import (
+    TenantAccessDenied,
+    TenantContext,
+    require_role,
+    resolve_tenant_context,
+)
+
+
+ISSUER = "https://accounts.google.com"
+SUBJECT = "google-oidc-subject-example"
+COMPANY_ID = "dc183534-36d8-46dc-bca8-48a3707ece4f"
+
+
+def row(**overrides):
+    value = {
+        "issuer": ISSUER,
+        "subject": SUBJECT,
+        "company_id": COMPANY_ID,
+        "role": "owner",
+        "enabled": True,
+    }
+    value.update(overrides)
+    return value
+
+
+class ResolveTenantContextTests(unittest.TestCase):
+    def test_resolves_one_enabled_membership(self):
+        context = resolve_tenant_context(
+            issuer=ISSUER,
+            subject=SUBJECT,
+            expected_issuer=ISSUER,
+            membership_rows=[row()],
+        )
+        self.assertEqual(
+            context,
+            TenantContext(
+                company_id=COMPANY_ID,
+                role="owner",
+                issuer=ISSUER,
+                subject=SUBJECT,
+            ),
+        )
+
+    def test_unknown_identity_is_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject="unknown-subject",
+                expected_issuer=ISSUER,
+                membership_rows=[row()],
+            )
+
+    def test_wrong_issuer_is_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer="https://attacker.example",
+                subject=SUBJECT,
+                expected_issuer=ISSUER,
+                membership_rows=[row()],
+            )
+
+    def test_disabled_membership_is_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject=SUBJECT,
+                expected_issuer=ISSUER,
+                membership_rows=[row(enabled=False)],
+            )
+
+    def test_duplicate_memberships_are_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject=SUBJECT,
+                expected_issuer=ISSUER,
+                membership_rows=[row(), row(role="agent")],
+            )
+
+    def test_invalid_role_is_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject=SUBJECT,
+                expected_issuer=ISSUER,
+                membership_rows=[row(role="superadmin")],
+            )
+
+    def test_invalid_company_id_is_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject=SUBJECT,
+                expected_issuer=ISSUER,
+                membership_rows=[row(company_id="not-a-uuid")],
+            )
+
+    def test_missing_identity_is_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject="",
+                expected_issuer=ISSUER,
+                membership_rows=[row()],
+            )
+
+
+class RoleGuardTests(unittest.TestCase):
+    def setUp(self):
+        self.context = TenantContext(
+            company_id=COMPANY_ID,
+            role="agent",
+            issuer=ISSUER,
+            subject=SUBJECT,
+        )
+
+    def test_allowed_role_passes(self):
+        require_role(self.context, "agent", "admin")
+
+    def test_disallowed_role_is_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            require_role(self.context, "owner", "admin")
+
+    def test_untrusted_context_is_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            require_role({"role": "owner"}, "owner")
+
+
+if __name__ == "__main__":
+    unittest.main()

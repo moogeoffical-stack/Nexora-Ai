@@ -13,6 +13,7 @@ from ticketing_rules import (
     enforce_ticket_confirmation,
     has_explicit_ticket_request,
 )
+from nexora_auth import require_nexora_access
 
 import requests
 import streamlit as st
@@ -305,6 +306,11 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+
+# Optional Google OIDC gate. It stays inactive until explicitly enabled
+# with an approved allowlist in Streamlit Secrets.
+require_nexora_access(st)
 
 
 # ============================================================

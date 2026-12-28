@@ -108,6 +108,10 @@ def require_nexora_access(st) -> None:
             logout()
         st.stop()
 
+    # Show the authenticated email only after the verified identity passes the allowlist.
+    st.sidebar.caption("Signed in with Google")
+    st.sidebar.write(str(getattr(user, "email", "")).strip())
+
     if callable(logout) and st.sidebar.button("Sign out", key="nexora_sign_out"):
         logout()
         st.stop()

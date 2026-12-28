@@ -247,6 +247,31 @@ st.markdown(
         background: rgba(10,16,30,.94);
         box-shadow: 0 10px 30px rgba(0,0,0,.22);
     }
+    /* Mobile-friendly chat composer and larger send target. */
+    [data-testid="stChatInput"] textarea {
+        min-height: 52px !important;
+        padding-top: 14px !important;
+        padding-bottom: 12px !important;
+        font-size: 16px !important;
+    }
+    [data-testid="stChatInput"] button {
+        min-width: 48px !important;
+        min-height: 48px !important;
+        width: 48px !important;
+        height: 48px !important;
+        border-radius: 14px !important;
+        margin: 3px !important;
+    }
+    [data-testid="stChatInput"] button svg {
+        width: 22px !important;
+        height: 22px !important;
+    }
+    @media (max-width: 768px) {
+        .block-container {
+            padding-top: .65rem !important;
+            padding-bottom: 1.25rem !important;
+        }
+    }
     [data-testid="stAlert"] {
         border-radius: 13px;
         border: 1px solid rgba(148,163,184,.18);
@@ -1807,19 +1832,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# ============================================================
-# 9A. STRATEGIC INTELLIGENCE CENTER — SIX MVP WORKSPACES
-# ============================================================
-render_intelligence_center(
-    st=st,
-    session_state=st.session_state,
-    knowledge_base=st.session_state.knowledge_base,
-    supabase_configured=supabase_client,
-    webhook_configured=bool(SUPPORT_WEBHOOK_URL),
-    gmail_configured=GMAIL_CONFIGURED,
-)
-
-
 tab_chat, tab_analytics, tab_settings = st.tabs([
     "💬 AI Assistant & Commerce",
     "📊 Security, Tickets & Logs",
@@ -1983,6 +1995,21 @@ with tab_chat:
         # On the next render, move the mobile/desktop viewport to the new reply.
         st.session_state["scroll_to_latest"] = True
         st.rerun()
+
+# ============================================================
+# 9A. STRATEGIC INTELLIGENCE CENTER — SIX MVP WORKSPACES
+# Display after the primary chat so the assistant is immediately
+# visible when the workspace opens, especially on mobile screens.
+# ============================================================
+render_intelligence_center(
+    st=st,
+    session_state=st.session_state,
+    knowledge_base=st.session_state.knowledge_base,
+    supabase_configured=supabase_client,
+    webhook_configured=bool(SUPPORT_WEBHOOK_URL),
+    gmail_configured=GMAIL_CONFIGURED,
+)
+
 
 # -------------------- TAB 2: SECURITY, TICKETS & AUDIT LOGS --------------------
 with tab_analytics:

@@ -68,8 +68,13 @@ def build_tenant_notification_dispatch(
         raise TenantAccessDenied("Notification destination is disabled.")
     secret_prefix = f"nexora/tenants/{company_id}/"
     secret_suffix = secret_ref[len(secret_prefix):] if isinstance(secret_ref, str) and secret_ref.startswith(secret_prefix) else ""
-    if not secret_suffix or not re.fullmatch(
-        r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+){0,4}", secret_suffix
+    secret_segments = secret_suffix.split("/") if secret_suffix else []
+    if (
+        not secret_segments
+        or any(segment in {".", ".."} for segment in secret_segments)
+        or not re.fullmatch(
+            r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+){0,4}", secret_suffix
+        )
     ):
         raise TenantAccessDenied(
             "A tenant-scoped server-side secret reference is required."

@@ -16,6 +16,7 @@ from tenant_data_access import (
     tenant_log_insert_payload,
     tenant_record_filter_params,
     tenant_ticket_status_update_payload,
+    tenant_ticket_status_update_filter_params,
 )
 
 
@@ -310,6 +311,23 @@ class TenantTicketStatusUpdateTests(unittest.TestCase):
         ):
             with self.subTest(payload=payload), self.assertRaises(TenantAccessDenied):
                 tenant_ticket_status_update_payload(self.tenant_a, payload)
+
+    def test_status_update_filter_builder_requires_tenant_and_ticket_id(self):
+        for context, expected in (
+            (self.tenant_a, COMPANY_A),
+            (context_for("identity-b", COMPANY_B), COMPANY_B),
+        ):
+            params = tenant_ticket_status_update_filter_params(
+                context, ticket_id=SHARED_TICKET_ID
+            )
+            self.assertEqual(params, {
+                "ticket_id": f"eq.{SHARED_TICKET_ID}",
+                "company_id": f"eq.{expected}",
+            })
+        with self.assertRaises(TenantAccessDenied):
+            tenant_ticket_status_update_filter_params(
+                self.tenant_a, ticket_id=f"{SHARED_TICKET_ID},company_id.eq.{COMPANY_B}"
+            )
 
     def test_status_update_uses_tenant_and_record_filters_together(self):
         # Contract test: update body is allowlisted while URL filters carry

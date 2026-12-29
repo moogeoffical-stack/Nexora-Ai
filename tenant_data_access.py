@@ -279,6 +279,17 @@ def tenant_knowledge_document_manage_filter_params(
         context, record_id_field="document_id", record_id=document_id
     )
 
+def tenant_ticket_status_update_filter_params(
+    context: TenantContext,
+    *,
+    ticket_id: str,
+) -> dict[str, Any]:
+    """Build the mandatory tenant+ticket filter for a status update."""
+    return tenant_record_filter_params(
+        context, record_id_field="ticket_id", record_id=ticket_id
+    )
+
+
 def tenant_ticket_status_update_payload(
     context: TenantContext,
     payload: Mapping[str, Any],

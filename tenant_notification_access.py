@@ -66,10 +66,14 @@ def build_tenant_notification_dispatch(
         raise TenantAccessDenied("Notification channel is not allowed.")
     if destination.get("enabled") is not True:
         raise TenantAccessDenied("Notification destination is disabled.")
-    if not isinstance(secret_ref, str) or not re.fullmatch(
-        r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+){1,5}", secret_ref
+    secret_prefix = f"nexora/tenants/{company_id}/"
+    secret_suffix = secret_ref[len(secret_prefix):] if isinstance(secret_ref, str) and secret_ref.startswith(secret_prefix) else ""
+    if not secret_suffix or not re.fullmatch(
+        r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+){0,4}", secret_suffix
     ):
-        raise TenantAccessDenied("A valid server-side secret reference is required.")
+        raise TenantAccessDenied(
+            "A tenant-scoped server-side secret reference is required."
+        )
 
     allowed_types = destination.get("allowed_event_types")
     if (

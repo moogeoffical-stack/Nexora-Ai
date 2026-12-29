@@ -119,6 +119,15 @@ class RoleGuardTests(unittest.TestCase):
         with self.assertRaises(TenantAccessDenied):
             require_role({"role": "owner"}, "owner")
 
+    def test_context_built_without_resolver_seal_is_denied(self):
+        forged = object.__new__(TenantContext)
+        object.__setattr__(forged, "company_id", COMPANY_ID)
+        object.__setattr__(forged, "role", "owner")
+        object.__setattr__(forged, "issuer", ISSUER)
+        object.__setattr__(forged, "subject", SUBJECT)
+        with self.assertRaises(TenantAccessDenied):
+            require_role(forged, "owner")
+
 
 class TrustedLookupAdapterTests(unittest.TestCase):
     def test_exact_identity_is_passed_to_lookup(self):

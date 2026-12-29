@@ -57,6 +57,33 @@ class ResolveTenantContextTests(unittest.TestCase):
                 membership_rows=[row()],
             )
 
+    def test_whitespace_padded_issuer_is_denied_not_normalized(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=f" {ISSUER}",
+                subject=SUBJECT,
+                expected_issuer=ISSUER,
+                membership_rows=[row()],
+            )
+
+    def test_whitespace_padded_expected_issuer_is_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject=SUBJECT,
+                expected_issuer=f"{ISSUER} ",
+                membership_rows=[row()],
+            )
+
+    def test_whitespace_padded_subject_is_denied_not_normalized(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject=f" {SUBJECT}",
+                expected_issuer=ISSUER,
+                membership_rows=[row()],
+            )
+
     def test_disabled_membership_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
             resolve_tenant_context(
@@ -98,6 +125,15 @@ class ResolveTenantContextTests(unittest.TestCase):
             resolve_tenant_context(
                 issuer=ISSUER,
                 subject="",
+                expected_issuer=ISSUER,
+                membership_rows=[row()],
+            )
+
+    def test_non_string_identity_is_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject=12345,
                 expected_issuer=ISSUER,
                 membership_rows=[row()],
             )

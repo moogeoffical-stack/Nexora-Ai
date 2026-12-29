@@ -332,12 +332,14 @@ class TenantTicketStatusUpdateTests(unittest.TestCase):
     def test_status_update_uses_tenant_and_record_filters_together(self):
         # Contract test: update body is allowlisted while URL filters carry
         # both the trusted tenant ID and the ticket ID.
-        rows = synthetic_rows()
         for context, expected_company, other_company in (
             (self.tenant_a, COMPANY_A, COMPANY_B),
             (context_for("identity-b", COMPANY_B), COMPANY_B, COMPANY_A),
         ):
             with self.subTest(company=expected_company):
+                # Use fresh fixtures per tenant so one subtest cannot mutate
+                # the rows observed by the next subtest.
+                rows = synthetic_rows()
                 filters = tenant_record_filter_params(
                     context,
                     record_id_field="ticket_id",

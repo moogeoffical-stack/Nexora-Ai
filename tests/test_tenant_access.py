@@ -74,6 +74,15 @@ class ResolveTenantContextTests(unittest.TestCase):
         with self.assertRaises(TenantAccessDenied):
             resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[None, "not-a-row"])
 
+    def test_malformed_row_fails_closed_even_if_valid_membership_is_also_present(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject=SUBJECT,
+                expected_issuer=ISSUER,
+                membership_rows=[row(), None],
+            )
+
     def test_invalid_role_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
             resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[row(role="superadmin")])

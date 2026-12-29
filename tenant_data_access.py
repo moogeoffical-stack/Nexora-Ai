@@ -235,6 +235,20 @@ def tenant_institution_settings_filter_params(
     return tenant_filter_params(context)
 
 
+def tenant_ticket_list_filter_params(
+    context: TenantContext,
+) -> dict[str, Any]:
+    """Build a safe tenant-only ticket list filter for server-side reads."""
+    return tenant_filter_params(context)
+
+
+def tenant_audit_log_list_filter_params(
+    context: TenantContext,
+) -> dict[str, Any]:
+    """Build a safe tenant-only audit-log list filter for server-side reads."""
+    return tenant_filter_params(context)
+
+
 def tenant_knowledge_document_read_filter_params(
     context: TenantContext,
     *,

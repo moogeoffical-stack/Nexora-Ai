@@ -4,6 +4,8 @@ import unittest
 from tenant_access import TenantAccessDenied, resolve_tenant_context
 from tenant_data_access import (
     tenant_filter_params,
+    tenant_ticket_list_filter_params,
+    tenant_audit_log_list_filter_params,
     tenant_insert_payload,
     tenant_institution_settings_update_payload,
     tenant_knowledge_document_insert_payload,
@@ -72,6 +74,17 @@ class TenantFilterTests(unittest.TestCase):
         params_a = tenant_filter_params(self.tenant_a, {"select": "ticket_id"})
         params_b = tenant_filter_params(self.tenant_b, {"select": "ticket_id"})
         self.assertNotEqual(params_a["company_id"], params_b["company_id"])
+
+    def test_ticket_and_audit_list_filters_always_scope_to_tenant(self):
+        for builder in (
+            tenant_ticket_list_filter_params,
+            tenant_audit_log_list_filter_params,
+        ):
+            with self.subTest(builder=builder.__name__):
+                params_a = builder(self.tenant_a)
+                params_b = builder(self.tenant_b)
+                self.assertEqual(params_a, {"company_id": f"eq.{COMPANY_A}"})
+                self.assertEqual(params_b, {"company_id": f"eq.{COMPANY_B}"})
 
     def test_caller_cannot_override_company_filter(self):
         with self.assertRaises(TenantAccessDenied):

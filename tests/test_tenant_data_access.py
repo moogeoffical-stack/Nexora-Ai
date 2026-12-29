@@ -5,6 +5,9 @@ from tenant_access import TenantAccessDenied, resolve_tenant_context
 from tenant_data_access import (
     tenant_filter_params,
     tenant_insert_payload,
+    tenant_institution_settings_update_payload,
+    tenant_knowledge_document_insert_payload,
+    tenant_published_knowledge_filter_params,
     tenant_log_insert_payload,
     tenant_record_filter_params,
     tenant_ticket_status_update_payload,
@@ -266,6 +269,117 @@ class TenantTicketStatusUpdateTests(unittest.TestCase):
         ):
             with self.subTest(payload=payload), self.assertRaises(TenantAccessDenied):
                 tenant_ticket_status_update_payload(self.tenant_a, payload)
+
+
+class TenantInstitutionSettingsTests(unittest.TestCase):
+    def setUp(self):
+        self.owner = context_for("settings-owner", COMPANY_A)
+        self.agent = resolve_tenant_context(
+            issuer=ISSUER,
+            subject="settings-agent",
+            expected_issuer=ISSUER,
+            membership_rows=[{
+                "issuer": ISSUER, "subject": "settings-agent",
+                "company_id": COMPANY_A, "role": "agent", "enabled": True,
+            }],
+        )
+
+    def test_owner_settings_patch_uses_strict_allowlist(self):
+        payload = tenant_institution_settings_update_payload(
+            self.owner,
+            {"institution_name": "Synthetic Bank A", "default_language": "en"},
+        )
+        self.assertEqual(payload["institution_name"], "Synthetic Bank A")
+
+    def test_settings_reject_credentials_urls_and_tenant_fields(self):
+        for payload in (
+            {"company_id": COMPANY_B},
+            {"role": "owner"},
+            {"support_webhook_url": "https://attacker.invalid"},
+            {"api_key": "synthetic-secret"},
+            {"support_email": ""},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(TenantAccessDenied):
+                tenant_institution_settings_update_payload(self.owner, payload)
+
+    def test_agent_cannot_modify_institution_settings(self):
+        with self.assertRaises(TenantAccessDenied):
+            tenant_institution_settings_update_payload(
+                self.agent, {"institution_name": "Changed by agent"}
+            )
+
+
+class TenantKnowledgeBaseTests(unittest.TestCase):
+    def setUp(self):
+        self.owner_a = context_for("kb-owner-a", COMPANY_A)
+        self.owner_b = context_for("kb-owner-b", COMPANY_B)
+        self.agent_a = resolve_tenant_context(
+            issuer=ISSUER,
+            subject="kb-agent-a",
+            expected_issuer=ISSUER,
+            membership_rows=[{
+                "issuer": ISSUER, "subject": "kb-agent-a",
+                "company_id": COMPANY_A, "role": "agent", "enabled": True,
+            }],
+        )
+
+    def test_insert_attaches_trusted_tenant_and_accepts_safe_document(self):
+        payload = tenant_knowledge_document_insert_payload(
+            self.owner_a,
+            {
+                "document_id": "policy-001",
+                "title": "Synthetic policy",
+                "content": "Synthetic approved content.",
+                "content_type": "text/markdown",
+                "status": "published",
+            },
+        )
+        self.assertEqual(payload["company_id"], COMPANY_A)
+        self.assertEqual(payload["document_id"], "policy-001")
+
+    def test_agent_cannot_create_or_publish_knowledge_documents(self):
+        with self.assertRaises(TenantAccessDenied):
+            tenant_knowledge_document_insert_payload(
+                self.agent_a,
+                {
+                    "document_id": "policy-002", "title": "Draft",
+                    "content": "Synthetic", "content_type": "text/plain",
+                    "status": "draft",
+                },
+            )
+
+    def test_document_insert_rejects_caller_tenant_and_unapproved_fields(self):
+        base = {
+            "document_id": "policy-003", "title": "Policy",
+            "content": "Synthetic", "content_type": "text/plain",
+            "status": "draft",
+        }
+        for payload in (
+            {**base, "company_id": COMPANY_B},
+            {**base, "secret": "not-allowed"},
+            {**base, "status": "archived"},
+            {**base, "content_type": "application/octet-stream"},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(TenantAccessDenied):
+                tenant_knowledge_document_insert_payload(self.owner_a, payload)
+
+    def test_published_knowledge_filter_is_tenant_scoped(self):
+        params_a = tenant_published_knowledge_filter_params(
+            self.owner_a, {"document_id": "eq.shared-doc"}
+        )
+        params_b = tenant_published_knowledge_filter_params(
+            self.owner_b, {"document_id": "eq.shared-doc"}
+        )
+        self.assertEqual(params_a["company_id"], f"eq.{COMPANY_A}")
+        self.assertEqual(params_b["company_id"], f"eq.{COMPANY_B}")
+        self.assertEqual(params_a["status"], "eq.published")
+        self.assertEqual(params_b["status"], "eq.published")
+
+    def test_published_filter_rejects_caller_status_override(self):
+        with self.assertRaises(TenantAccessDenied):
+            tenant_published_knowledge_filter_params(
+                self.owner_a, {"status": "eq.draft"}
+            )
 
 
 if __name__ == "__main__":

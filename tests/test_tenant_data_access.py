@@ -72,6 +72,13 @@ class TenantInsertTests(unittest.TestCase):
                 {"ticket_id": "NXR-SYNTHETIC-B", "company_id": COMPANY_B},
             )
 
+    def test_insert_rejects_even_matching_caller_supplied_company_id(self):
+        with self.assertRaises(TenantAccessDenied):
+            tenant_insert_payload(
+                self.tenant_a,
+                {"ticket_id": "NXR-SYNTHETIC-A", "company_id": COMPANY_A},
+            )
+
     def test_insert_rejects_non_mapping_payload(self):
         with self.assertRaises(TenantAccessDenied):
             tenant_insert_payload(self.tenant_a, ["not", "a", "mapping"])

@@ -135,6 +135,8 @@ class TenantNotificationDispatchTests(unittest.TestCase):
             {"secret_ref": ""},
             {"secret_ref": "https://external.invalid/secret"},
             {"secret_ref": f"nexora/tenants/{COMPANY_B}/alerts"},
+            {"secret_ref": f"nexora/tenants/{COMPANY_A}/../other-tenant/alerts"},
+            {"secret_ref": f"nexora/tenants/{COMPANY_A}/./alerts"},
         ):
             with self.subTest(changes=changes), self.assertRaises(TenantAccessDenied):
                 build_tenant_notification_dispatch(

@@ -42,7 +42,7 @@ def destination(company_id=COMPANY_A, **overrides):
         "destination_id": "dest_synthetic_001",
         "company_id": company_id,
         "channel": "email",
-        "secret_ref": "nexora/tenant-a/alerts",
+        "secret_ref": f"nexora/tenants/{company_id}/alerts",
         "enabled": True,
         "allowed_event_types": ["ticket.created"],
         "recipient": "must-not-be-returned@example.invalid",
@@ -67,7 +67,7 @@ class TenantNotificationDispatchTests(unittest.TestCase):
         self.assertEqual(plan["event_id"], "evt_synthetic_001")
         self.assertEqual(plan["destination_id"], "dest_synthetic_001")
         self.assertEqual(plan["channel"], "email")
-        self.assertEqual(plan["secret_ref"], "nexora/tenant-a/alerts")
+        self.assertEqual(plan["secret_ref"], f"nexora/tenants/{COMPANY_A}/alerts")
         self.assertNotIn("payload", plan)
         self.assertNotIn("recipient", plan)
         self.assertNotIn("webhook_url", plan)
@@ -134,6 +134,7 @@ class TenantNotificationDispatchTests(unittest.TestCase):
             {"channel": ["email"]},
             {"secret_ref": ""},
             {"secret_ref": "https://external.invalid/secret"},
+            {"secret_ref": f"nexora/tenants/{COMPANY_B}/alerts"},
         ):
             with self.subTest(changes=changes), self.assertRaises(TenantAccessDenied):
                 build_tenant_notification_dispatch(
@@ -141,6 +142,16 @@ class TenantNotificationDispatchTests(unittest.TestCase):
                     event=event(),
                     destination=destination(**changes),
                 )
+
+    def test_secret_reference_is_bound_to_context_tenant(self):
+        with self.assertRaises(TenantAccessDenied):
+            build_tenant_notification_dispatch(
+                self.tenant_a,
+                event=event(),
+                destination=destination(
+                    secret_ref=f"nexora/tenants/{COMPANY_B}/alerts"
+                ),
+            )
 
     def test_rejects_invalid_identifiers_and_idempotency_key(self):
         for event_changes, destination_changes in (

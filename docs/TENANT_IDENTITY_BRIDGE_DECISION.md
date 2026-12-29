@@ -48,3 +48,36 @@ The remaining infrastructure blocker is the private-schema lookup path in the ac
 - No Supabase RLS or policy changes.
 - No Secrets or credential changes.
 - No multi-tenant readiness claim until end-to-end isolation is proven.
+
+
+## Mandatory multi-company isolation standard (including 1,000+ companies)
+
+Nexora must enforce tenant isolation as a security invariant, not as a UI convention or a company-name filter. The target architecture must support at least 1,000 company tenants without weakening isolation. The number 1,000 is a capacity target to validate with load and concurrency tests; it is not a claim of current production readiness.
+
+### Non-negotiable data rules
+- Every tenant-owned record must carry a non-null, immutable `company_id` from a trusted server-resolved tenant context. This includes tickets, logs, institution settings, knowledge-base records, exports, and alert/outbox events.
+- A client must never choose or override `company_id`, role, membership, or record ownership through a form, URL, chat message, request body, or Streamlit session state.
+- Every read, insert, update, delete, search, export, and background job must be scoped to the resolved `company_id`. Knowing another tenant's ticket ID must not grant access.
+- Ticket status updates must match both the ticket ID and the trusted company ID. A server/service credential does not remove the requirement to scope every query.
+- Logs and diagnostics must not leak another tenant's customer content, credentials, payment details, or secrets.
+- Gmail and webhook delivery must use the tenant ID stored with the event; never route using an editable display company name.
+- Cross-tenant access is denied by default. Missing identity, missing membership, disabled membership, duplicate membership, unknown tenant, or ambiguous ownership must fail closed.
+
+### Isolation layers
+1. Identity: validate the OIDC issuer and subject from the authenticated server-side session; resolve one owner-provisioned active membership.
+2. Application: pass a trusted tenant context to every data-access function; avoid unscoped helper functions.
+3. Database: add tenant ownership with reviewed migrations and enforce tenant scoping using appropriate database constraints and policies. Do not weaken current anon INSERT-only ticket protections or expose public ticket/log reads.
+4. Operations: isolate scheduled tasks, exports, email alerts, webhooks, caches, and support tooling by tenant.
+5. Monitoring: audit access decisions and tenant-scoped operations without recording secrets or unnecessary customer data.
+
+### Required security acceptance tests
+- Create two or more synthetic tenants and distinct test identities.
+- Tenant A cannot list, search, read, update, delete, export, or infer Tenant B records, including when given a known ticket ID.
+- Tenant A cannot change Tenant B ticket status, settings, KB, or alert destinations.
+- Missing, forged, disabled, duplicate, and role-escalated identities are denied.
+- Anonymous/public callers cannot read or mutate protected tenant records.
+- Background jobs, Gmail alerts, webhook retries, logs, and caches cannot cross tenant boundaries.
+- Existing ticket creation, database persistence, email, webhook, security, and multilingual regressions continue to pass.
+- Run concurrency and load tests at the 1,000-tenant target, including simultaneous ticket traffic, and measure latency, database load, queue isolation, and error handling.
+
+No production rollout or multi-tenant readiness claim is permitted until all applicable acceptance tests pass and the full migration, policies, app changes, and operational controls receive explicit review and approval.

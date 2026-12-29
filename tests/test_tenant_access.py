@@ -34,15 +34,10 @@ class ResolveTenantContextTests(unittest.TestCase):
             expected_issuer=ISSUER,
             membership_rows=[row()],
         )
-        self.assertEqual(
-            context,
-            TenantContext(
-                company_id=COMPANY_ID,
-                role="owner",
-                issuer=ISSUER,
-                subject=SUBJECT,
-            ),
-        )
+        self.assertEqual(context.company_id, COMPANY_ID)
+        self.assertEqual(context.role, "owner")
+        self.assertEqual(context.issuer, ISSUER)
+        self.assertEqual(context.subject, SUBJECT)
 
     def test_unknown_identity_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
@@ -107,14 +102,23 @@ class ResolveTenantContextTests(unittest.TestCase):
                 membership_rows=[row()],
             )
 
+    def test_direct_context_construction_is_denied(self):
+        with self.assertRaises(TenantAccessDenied):
+            TenantContext(
+                company_id=COMPANY_ID,
+                role="owner",
+                issuer=ISSUER,
+                subject=SUBJECT,
+            )
+
 
 class RoleGuardTests(unittest.TestCase):
     def setUp(self):
-        self.context = TenantContext(
-            company_id=COMPANY_ID,
-            role="agent",
+        self.context = resolve_tenant_context(
             issuer=ISSUER,
             subject=SUBJECT,
+            expected_issuer=ISSUER,
+            membership_rows=[row(role="agent")],
         )
 
     def test_allowed_role_passes(self):

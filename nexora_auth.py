@@ -109,6 +109,22 @@ def require_nexora_access(st) -> None:
                 )
         st.stop()
 
+    # When configured, pin the authenticated server-side OIDC issuer.
+    # Leaving expected_issuer unset preserves the existing single-account
+    # allowlist mode; tenant membership resolution must not be enabled until
+    # this issuer pin and the server-only membership lookup are configured.
+    if "expected_issuer" in auth_config and not is_trusted_oidc_issuer(
+        getattr(user, "iss", None),
+        auth_config.get("expected_issuer"),
+    ):
+        st.error(
+            "Access denied. The authenticated identity provider is not trusted "
+            "by this Nexora deployment."
+        )
+        if callable(logout) and st.button("Sign out"):
+            logout()
+        st.stop()
+
     if not is_allowed_identity(
         email=getattr(user, "email", ""),
         email_verified=getattr(user, "email_verified", False),

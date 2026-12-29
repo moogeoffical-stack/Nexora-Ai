@@ -11,6 +11,9 @@ from typing import Any
 from tenant_access import TenantAccessDenied, TenantContext, require_role
 
 
+TICKET_STATUS_UPDATE_FIELDS = frozenset({"email_status", "delivery_status"})
+
+
 def _trusted_company_id(context: TenantContext) -> str:
     """Return the company ID only from a valid resolver-issued context."""
     require_role(context, "owner", "admin", "agent")
@@ -80,3 +83,26 @@ def tenant_insert_payload(
     result = dict(payload)
     result["company_id"] = company_id
     return result
+
+
+def tenant_ticket_status_update_payload(
+    context: TenantContext,
+    payload: Mapping[str, Any],
+) -> dict[str, str]:
+    """Build a narrowly allowlisted ticket status update for a trusted tenant.
+
+    Only email_status and delivery_status may be changed through this helper.
+    Record IDs and company ownership belong in the separately built tenant
+    filter, never in the update body.
+    """
+    _trusted_company_id(context)
+    if not isinstance(payload, Mapping) or not payload:
+        raise TenantAccessDenied("Ticket status updates must be a non-empty mapping.")
+    if any(key not in TICKET_STATUS_UPDATE_FIELDS for key in payload):
+        raise TenantAccessDenied("Ticket status update contains a non-allowlisted field.")
+    if any(
+        not isinstance(value, str) or not value.strip() or len(value) > 160
+        for value in payload.values()
+    ):
+        raise TenantAccessDenied("Ticket status values must be non-empty strings of at most 160 characters.")
+    return dict(payload)

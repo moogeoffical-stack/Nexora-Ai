@@ -50,6 +50,13 @@ class TenantContext:
         object.__setattr__(self, "subject", subject)
 
 
+def _required_identity_string(value: Any) -> str:
+    """Accept an exact, non-empty identity string; never normalize OIDC claims."""
+    if not isinstance(value, str) or not value or value != value.strip():
+        return ""
+    return value
+
+
 def _non_empty_string(value: Any) -> str:
     return value.strip() if isinstance(value, str) else ""
 
@@ -67,12 +74,12 @@ def resolve_tenant_context(
     database path after validating the OIDC token. This function does not
     validate tokens, query the database, or accept a tenant ID from a user.
     """
-    actual_issuer = _non_empty_string(issuer)
-    actual_subject = _non_empty_string(subject)
-    trusted_issuer = _non_empty_string(expected_issuer)
+    actual_issuer = _required_identity_string(issuer)
+    actual_subject = _required_identity_string(subject)
+    trusted_issuer = _required_identity_string(expected_issuer)
 
     if not actual_issuer or not actual_subject or not trusted_issuer:
-        raise TenantAccessDenied("Missing OIDC identity or configured issuer.")
+        raise TenantAccessDenied("Missing or malformed OIDC identity or configured issuer.")
     if actual_issuer != trusted_issuer:
         raise TenantAccessDenied("Unexpected OIDC issuer.")
 

@@ -211,19 +211,28 @@ def tenant_published_knowledge_filter_params(
     """Build a tenant filter that always restricts normal retrieval to published documents."""
     if filters is None:
         filters = {}
-    if not isinstance(filters, Mapping) or "status" in filters:
-        raise TenantAccessDenied("Knowledge Base filters cannot override publication status.")
-    result = tenant_filter_params(context, filters)
+    if not isinstance(filters, Mapping) or set(filters) - {"document_id"}:
+        raise TenantAccessDenied("Knowledge Base filters allow only a document ID.")
+    if not filters:
+        result = tenant_filter_params(context)
+    else:
+        raw_id = filters.get("document_id")
+        if not isinstance(raw_id, str) or not raw_id.startswith("eq."):
+            raise TenantAccessDenied("Knowledge Base document ID filter is invalid.")
+        result = tenant_record_filter_params(
+            context,
+            record_id_field="document_id",
+            record_id=raw_id[3:],
+        )
     result["status"] = "eq.published"
     return result
 
 
 def tenant_institution_settings_filter_params(
     context: TenantContext,
-    filters: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build tenant-only settings lookup filters; settings are one row per company."""
-    return tenant_filter_params(context, filters)
+    return tenant_filter_params(context)
 
 
 def tenant_knowledge_document_read_filter_params(
@@ -237,13 +246,11 @@ def tenant_knowledge_document_read_filter_params(
             context, record_id_field="document_id", record_id=document_id
         )
     if context.role == "agent":
-        return tenant_filter_params(
-            context,
-            {
-                "document_id": f"eq.{document_id}",
-                "status": "eq.published",
-            },
+        params = tenant_record_filter_params(
+            context, record_id_field="document_id", record_id=document_id
         )
+        params["status"] = "eq.published"
+        return params
     raise TenantAccessDenied("This role cannot read Knowledge Base documents.")
 
 

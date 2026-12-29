@@ -27,3 +27,19 @@ If these facts cannot be confirmed, keep the membership resolver isolated and fa
 ## Safety boundary
 
 This review does not establish live Supabase configuration or multi-tenant readiness. Existing ticket/log paths remain unscoped as documented in the other audits. Preserve the current anon INSERT-only ticket permissions; do not add public reads or updates. Production SQL, RLS/policy changes, secrets, and deployment require separate explicit approval.
+
+## Project dashboard observation (user-shared, 2026-12-29)
+
+The project administrator shared the Data API Settings screen for the target project. The visible configuration was reported as:
+
+- **2 of 3 schemas exposed**: `public` and `graphql_public` checked; `private` unchecked.
+- **0 of 6 tables exposed**.
+- **0 of 8 functions exposed**.
+- **Automatically expose new tables** appeared disabled/off.
+
+This is a transcription of the user-shared dashboard view, not an independent API/database inspection. It records the visible Data API exposure settings only; it does **not** prove effective database grants, default privileges, RLS behavior, or the existence/accessibility of a server-only RPC. The `private` schema must remain unexposed. Do not change these settings or press Save as part of this preflight.
+
+## Updated decision
+
+The dashboard observation supports keeping the membership table in the unexposed `private` schema, but it does not establish a safe lookup mechanism. Continue to block SQL execution and adapter wiring until effective grants/default privileges and a reviewed server-only access route are verified by an authorized administrator. Prefer a narrowly granted server-only mechanism; do not expose `private` or enable broad table exposure to make the lookup work.
+

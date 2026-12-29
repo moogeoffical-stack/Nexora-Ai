@@ -5,6 +5,7 @@ from tenant_access import TenantAccessDenied, resolve_tenant_context
 from tenant_data_access import (
     tenant_filter_params,
     tenant_insert_payload,
+    tenant_log_insert_payload,
     tenant_record_filter_params,
     tenant_ticket_status_update_payload,
 )
@@ -171,6 +172,65 @@ class TenantInsertTests(unittest.TestCase):
     def test_insert_rejects_non_mapping_payload(self):
         with self.assertRaises(TenantAccessDenied):
             tenant_insert_payload(self.tenant_a, ["not", "a", "mapping"])
+
+
+class TenantAuditLogInsertTests(unittest.TestCase):
+    def setUp(self):
+        self.tenant_a = context_for("identity-a", COMPANY_A)
+        self.tenant_b = context_for("identity-b", COMPANY_B)
+
+    def test_log_insert_attaches_trusted_company_id(self):
+        original = {
+            "company_name": "Synthetic Company A",
+            "user_query": "Synthetic customer question",
+            "ai_response": "Synthetic assistant response",
+        }
+        result = tenant_log_insert_payload(self.tenant_a, original)
+        self.assertEqual(result["company_id"], COMPANY_A)
+        self.assertNotIn("company_id", original)
+        self.assertEqual(result["company_name"], "Synthetic Company A")
+
+    def test_log_insert_rejects_caller_supplied_company_id(self):
+        with self.assertRaises(TenantAccessDenied):
+            tenant_log_insert_payload(self.tenant_a, {
+                "company_name": "Synthetic Company A",
+                "user_query": "Question",
+                "ai_response": "Answer",
+                "company_id": COMPANY_B,
+            })
+
+    def test_log_insert_rejects_missing_or_extra_fields(self):
+        for payload in (
+            {"company_name": "Synthetic Company A", "user_query": "Question"},
+            {
+                "company_name": "Synthetic Company A",
+                "user_query": "Question",
+                "ai_response": "Answer",
+                "is_admin": "true",
+            },
+        ):
+            with self.subTest(payload=payload), self.assertRaises(TenantAccessDenied):
+                tenant_log_insert_payload(self.tenant_a, payload)
+
+    def test_log_insert_rejects_non_string_values(self):
+        with self.assertRaises(TenantAccessDenied):
+            tenant_log_insert_payload(self.tenant_a, {
+                "company_name": "Synthetic Company A",
+                "user_query": "Question",
+                "ai_response": None,
+            })
+
+    def test_log_reads_are_scoped_to_each_tenant(self):
+        # Synthetic contract test only; it does not call Supabase/PostgREST.
+        rows = [
+            {"id": "42", "company_id": COMPANY_A, "user_query": "A"},
+            {"id": "42", "company_id": COMPANY_B, "user_query": "B"},
+        ]
+        for context, expected in ((self.tenant_a, COMPANY_A), (self.tenant_b, COMPANY_B)):
+            params = tenant_record_filter_params(context, record_id_field="id", record_id="42")
+            selected = apply_synthetic_record_filter(rows, params)
+            self.assertEqual(len(selected), 1)
+            self.assertEqual(selected[0]["company_id"], expected)
 
 
 class TenantTicketStatusUpdateTests(unittest.TestCase):

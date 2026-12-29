@@ -2,7 +2,11 @@
 import unittest
 
 from tenant_access import TenantAccessDenied, resolve_tenant_context
-from tenant_data_access import tenant_filter_params, tenant_insert_payload
+from tenant_data_access import (
+    tenant_filter_params,
+    tenant_insert_payload,
+    tenant_record_filter_params,
+)
 
 
 ISSUER = "https://accounts.google.com"
@@ -53,6 +57,43 @@ class TenantFilterTests(unittest.TestCase):
     def test_non_mapping_filters_are_denied(self):
         with self.assertRaises(TenantAccessDenied):
             tenant_filter_params(self.tenant_a, ["company_id"])
+
+
+    def test_record_filter_always_includes_tenant_and_ticket_id(self):
+        params = tenant_record_filter_params(
+            self.tenant_a,
+            record_id_field="ticket_id",
+            record_id="NXR-SYNTHETIC-SHARED",
+        )
+        self.assertEqual(params["company_id"], f"eq.{COMPANY_A}")
+        self.assertEqual(params["ticket_id"], "eq.NXR-SYNTHETIC-SHARED")
+
+    def test_same_known_record_id_is_scoped_differently_for_each_tenant(self):
+        params_a = tenant_record_filter_params(
+            self.tenant_a,
+            record_id_field="ticket_id",
+            record_id="NXR-SYNTHETIC-SHARED",
+        )
+        params_b = tenant_record_filter_params(
+            self.tenant_b,
+            record_id_field="ticket_id",
+            record_id="NXR-SYNTHETIC-SHARED",
+        )
+        self.assertNotEqual(params_a["company_id"], params_b["company_id"])
+
+    def test_record_filter_rejects_invalid_field_or_empty_id(self):
+        with self.assertRaises(TenantAccessDenied):
+            tenant_record_filter_params(
+                self.tenant_a,
+                record_id_field="company_id",
+                record_id="some-id",
+            )
+        with self.assertRaises(TenantAccessDenied):
+            tenant_record_filter_params(
+                self.tenant_a,
+                record_id_field="ticket_id",
+                record_id=" ",
+            )
 
 
 class TenantInsertTests(unittest.TestCase):

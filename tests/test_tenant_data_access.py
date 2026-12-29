@@ -113,8 +113,6 @@ class TenantFilterTests(unittest.TestCase):
             (self.tenant_a, COMPANY_A, COMPANY_B),
             (self.tenant_b, COMPANY_B, COMPANY_A),
         ):
-            # Start each subcase from pristine rows so the first update cannot
-            # contaminate the second tenant's isolation assertion.
             rows = synthetic_rows()
             with self.subTest(company=expected_company):
                 params = tenant_record_filter_params(
@@ -141,10 +139,19 @@ class TenantInsertTests(unittest.TestCase):
         self.tenant_a = context_for("identity-a", COMPANY_A)
 
     def test_insert_attaches_trusted_company_id(self):
-        original = {"ticket_id": "NXR-SYNTHETIC-A", "priority": "NORMAL"}
+        original = {
+            "ticket_id": "NXR-SYNTHETIC-A",
+            "created_at": "2026-12-29T00:00:00Z",
+            "organization_name": "Synthetic Company A",
+            "priority": "NORMAL",
+            "customer_issue": "Synthetic issue",
+            "delivery_status": "Created",
+            "email_status": "Pending",
+        }
         result = tenant_insert_payload(self.tenant_a, original)
         self.assertEqual(result["company_id"], COMPANY_A)
         self.assertNotIn("company_id", original)
+        self.assertEqual(result["ticket_id"], original["ticket_id"])
 
     def test_insert_rejects_another_tenants_company_id(self):
         with self.assertRaises(TenantAccessDenied):
@@ -153,6 +160,13 @@ class TenantInsertTests(unittest.TestCase):
     def test_insert_rejects_even_matching_caller_supplied_company_id(self):
         with self.assertRaises(TenantAccessDenied):
             tenant_insert_payload(self.tenant_a, {"ticket_id": "NXR-SYNTHETIC-A", "company_id": COMPANY_A})
+
+    def test_insert_rejects_non_allowlisted_fields(self):
+        with self.assertRaises(TenantAccessDenied):
+            tenant_insert_payload(self.tenant_a, {
+                "ticket_id": "NXR-SYNTHETIC-A",
+                "is_admin": True,
+            })
 
     def test_insert_rejects_non_mapping_payload(self):
         with self.assertRaises(TenantAccessDenied):

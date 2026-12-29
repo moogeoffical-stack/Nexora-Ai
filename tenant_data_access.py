@@ -1,4 +1,4 @@
-"""Tenant-scoped PostgREST payload and filter builders.
+""""Tenant-scoped PostgREST payload and filter builders.
 
 These helpers are groundwork only and are not yet wired into app.py. They
 ensure future server-side data operations carry the resolver-issued company
@@ -11,6 +11,15 @@ from typing import Any
 from tenant_access import TenantAccessDenied, TenantContext, require_role
 
 
+TICKET_INSERT_FIELDS = frozenset({
+    "ticket_id",
+    "created_at",
+    "organization_name",
+    "priority",
+    "customer_issue",
+    "delivery_status",
+    "email_status",
+})
 TICKET_STATUS_UPDATE_FIELDS = frozenset({"email_status", "delivery_status"})
 
 
@@ -75,13 +84,15 @@ def tenant_insert_payload(
     context: TenantContext,
     payload: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Copy an insert payload and attach the trusted, immutable tenant ID."""
+    """Build an allowlisted ticket insert with ownership from trusted context."""
     if not isinstance(payload, Mapping):
         raise TenantAccessDenied("Tenant insert payload must be a mapping.")
 
     company_id = _trusted_company_id(context)
     if "company_id" in payload:
         raise TenantAccessDenied("The tenant ID must come only from the trusted context.")
+    if any(key not in TICKET_INSERT_FIELDS for key in payload):
+        raise TenantAccessDenied("Ticket insert contains a non-allowlisted field.")
 
     result = dict(payload)
     result["company_id"] = company_id

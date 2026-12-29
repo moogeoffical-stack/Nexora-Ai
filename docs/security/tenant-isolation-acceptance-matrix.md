@@ -64,6 +64,16 @@ These must be real staging integration tests against the chosen database/auth ad
 
 **Gate result today: NOT READY.** 1,000+ tenants remains a future capacity target, not a present capability claim.
 
+## Latest branch verification evidence — 2026-12-29
+
+- Latest observed PR head before this evidence note: `426f4b01e5df1eb100463ef26ed97ca8e4b84589`.
+- GitHub Actions workflow `Nexora Python checks`, run `52470386433`, completed successfully.
+- Python syntax check and unit/regression test step both succeeded; job log reports **84 tests passed**.
+- This run validates the Python code/tests present at that commit. The latest notification-routing contract is documentation-only and does not itself add executable tests.
+- These are repository CI results, not live Supabase/PostgREST, staging, RLS, grants, notification-delivery, or cross-tenant integration evidence.
+
+The successful CI run does not change any gate above from NOT READY.
+
 ## Current release decision
 
 Keep PR #20 Draft. Do not merge or deploy. Do not run the draft membership SQL. Do not change Supabase RLS, grants, exposed schemas, secrets, or production records without separate explicit approval. Do not claim Nexora is multi-tenant production-ready until every applicable gate is implemented and independently verified.

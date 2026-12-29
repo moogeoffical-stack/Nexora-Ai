@@ -93,8 +93,9 @@ def resolve_tenant_context(
                 and row.get("subject") == actual_subject
             ):
                 matches.append(row)
-    except (TypeError, ValueError) as exc:
-        raise TenantAccessDenied("Membership lookup is invalid.") from exc
+    except Exception as exc:
+        # A failed or malformed trusted lookup must never produce partial access.
+        raise TenantAccessDenied("Membership lookup failed or is invalid.") from exc
 
     if len(matches) != 1:
         raise TenantAccessDenied("No unique tenant membership exists.")

@@ -19,6 +19,9 @@ class _FakeStreamlit:
         self.secrets = {"nexora_auth": auth_config}
         self.sidebar = self
 
+    def login(self):
+        pass
+
     def error(self, _message):
         pass
 

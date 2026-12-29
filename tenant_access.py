@@ -87,7 +87,7 @@ def resolve_tenant_context(
     try:
         for row in membership_rows:
             if not isinstance(row, Mapping):
-                continue
+                raise TypeError("Membership lookup returned a malformed row.")
             if (
                 row.get("issuer") == trusted_issuer
                 and row.get("subject") == actual_subject

@@ -10,20 +10,44 @@ from uuid import UUID
 
 
 ALLOWED_ROLES = frozenset({"owner", "admin", "agent"})
+_CONTEXT_SEAL = object()
 
 
 class TenantAccessDenied(PermissionError):
     """Raised when a trusted tenant membership cannot be proven."""
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, init=False)
 class TenantContext:
-    """Immutable authorization context created only from a trusted mapping."""
+    """Immutable context that can only be created by the resolver.
+
+    The seal prevents ordinary callers from constructing an authorization
+    context directly. This is an in-process guard, not a substitute for
+    validating OIDC and loading membership rows through a trusted DB path.
+    """
 
     company_id: str
     role: str
     issuer: str
     subject: str
+
+    def __init__(
+        self,
+        *,
+        company_id: str,
+        role: str,
+        issuer: str,
+        subject: str,
+        _seal: object = None,
+    ) -> None:
+        if _seal is not _CONTEXT_SEAL:
+            raise TenantAccessDenied(
+                "Tenant contexts must be created by the trusted resolver."
+            )
+        object.__setattr__(self, "company_id", company_id)
+        object.__setattr__(self, "role", role)
+        object.__setattr__(self, "issuer", issuer)
+        object.__setattr__(self, "subject", subject)
 
 
 def _non_empty_string(value: Any) -> str:
@@ -62,15 +86,14 @@ def resolve_tenant_context(
                 and row.get("subject") == actual_subject
             ):
                 matches.append(row)
-    except TypeError as exc:
+    except (TypeError, ValueError) as exc:
         raise TenantAccessDenied("Membership lookup is invalid.") from exc
 
     if len(matches) != 1:
         raise TenantAccessDenied("No unique tenant membership exists.")
 
     row = matches[0]
-    enabled = row.get("enabled")
-    if enabled is not True:
+    if row.get("enabled") is not True:
         raise TenantAccessDenied("Tenant membership is disabled.")
 
     role = _non_empty_string(row.get("role")).casefold()
@@ -88,13 +111,27 @@ def resolve_tenant_context(
         role=role,
         issuer=trusted_issuer,
         subject=actual_subject,
+        _seal=_CONTEXT_SEAL,
     )
 
 
 def require_role(context: TenantContext, *allowed_roles: str) -> None:
-    """Raise unless the immutable context has one of the requested roles."""
+    """Raise unless the resolver-created context has an allowed role."""
     if not isinstance(context, TenantContext):
         raise TenantAccessDenied("A trusted tenant context is required.")
-    normalized = {str(role).strip().casefold() for role in allowed_roles}
-    if not normalized or context.role not in normalized:
-        raise TenantAccessDenied("This role is not permitted to perform the action.")
+
+    try:
+        normalized = {str(role).strip().casefold() for role in allowed_roles}
+        context_company_id = str(UUID(context.company_id))
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise TenantAccessDenied("Tenant context is invalid.") from exc
+
+    if (
+        not context.issuer
+        or not context.subject
+        or context.role not in ALLOWED_ROLES
+        or not normalized
+        or context.role not in normalized
+        or not context_company_id
+    ):
+        raise TenantAccessDenied("This role or tenant context is not permitted.")

@@ -102,6 +102,28 @@ class ResolveTenantContextTests(unittest.TestCase):
                 membership_rows=[row(), row(role="agent")],
             )
 
+    def test_membership_lookup_exception_is_denied(self):
+        def failing_lookup():
+            yield row()
+            raise RuntimeError("synthetic database lookup failure")
+
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject=SUBJECT,
+                expected_issuer=ISSUER,
+                membership_rows=failing_lookup(),
+            )
+
+    def test_non_mapping_membership_row_does_not_grant_access(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context(
+                issuer=ISSUER,
+                subject=SUBJECT,
+                expected_issuer=ISSUER,
+                membership_rows=[None, "not-a-row"],
+            )
+
     def test_invalid_role_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
             resolve_tenant_context(

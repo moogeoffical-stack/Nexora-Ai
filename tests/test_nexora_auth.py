@@ -1,10 +1,41 @@
 import unittest
+from types import SimpleNamespace
 
 from nexora_auth import (
     is_allowed_identity,
     is_trusted_oidc_issuer,
     normalize_allowed_emails,
+    require_nexora_access,
 )
+
+
+class _AccessStopped(Exception):
+    pass
+
+
+class _FakeStreamlit:
+    def __init__(self, user, auth_config):
+        self.user = user
+        self.secrets = {"nexora_auth": auth_config}
+        self.sidebar = self
+
+    def error(self, _message):
+        pass
+
+    def info(self, _message):
+        pass
+
+    def caption(self, _message):
+        pass
+
+    def write(self, _message):
+        pass
+
+    def button(self, *_args, **_kwargs):
+        return False
+
+    def stop(self):
+        raise _AccessStopped()
 
 
 class NexoraAuthTests(unittest.TestCase):
@@ -41,6 +72,61 @@ class NexoraAuthTests(unittest.TestCase):
                 "https://accounts.google.com",
             )
         )
+
+    def test_access_gate_accepts_exact_configured_issuer(self):
+        user = SimpleNamespace(
+            is_logged_in=True,
+            email="owner@example.com",
+            email_verified=True,
+            sub="stable-google-subject",
+            iss="https://accounts.google.com",
+        )
+        st = _FakeStreamlit(
+            user,
+            {
+                "enabled": True,
+                "allowed_emails": ["owner@example.com"],
+                "expected_issuer": "https://accounts.google.com",
+            },
+        )
+        require_nexora_access(st)
+
+    def test_access_gate_rejects_untrusted_issuer(self):
+        user = SimpleNamespace(
+            is_logged_in=True,
+            email="owner@example.com",
+            email_verified=True,
+            sub="stable-google-subject",
+            iss="https://attacker.example",
+        )
+        st = _FakeStreamlit(
+            user,
+            {
+                "enabled": True,
+                "allowed_emails": ["owner@example.com"],
+                "expected_issuer": "https://accounts.google.com",
+            },
+        )
+        with self.assertRaises(_AccessStopped):
+            require_nexora_access(st)
+
+    def test_access_gate_rejects_missing_issuer_when_pinned(self):
+        user = SimpleNamespace(
+            is_logged_in=True,
+            email="owner@example.com",
+            email_verified=True,
+            sub="stable-google-subject",
+        )
+        st = _FakeStreamlit(
+            user,
+            {
+                "enabled": True,
+                "allowed_emails": ["owner@example.com"],
+                "expected_issuer": "https://accounts.google.com",
+            },
+        )
+        with self.assertRaises(_AccessStopped):
+            require_nexora_access(st)
 
     def test_normalizes_allowlist(self):
         self.assertEqual(

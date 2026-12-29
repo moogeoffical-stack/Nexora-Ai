@@ -4,7 +4,7 @@ This module is intentionally not wired into app.py yet. Production activation
 requires a reviewed private membership table, trusted server-side lookup,
 and a verified identity bridge. Never pass user-supplied membership rows here.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Mapping
 from uuid import UUID
 
@@ -30,6 +30,7 @@ class TenantContext:
     role: str
     issuer: str
     subject: str
+    _seal: object = field(repr=False, compare=False)
 
     def __init__(
         self,
@@ -48,6 +49,7 @@ class TenantContext:
         object.__setattr__(self, "role", role)
         object.__setattr__(self, "issuer", issuer)
         object.__setattr__(self, "subject", subject)
+        object.__setattr__(self, "_seal", _CONTEXT_SEAL)
 
 
 def _required_identity_string(value: Any) -> str:
@@ -130,8 +132,10 @@ def require_role(context: TenantContext, *allowed_roles: str) -> None:
 
     try:
         normalized = {str(role).strip().casefold() for role in allowed_roles}
+        if context._seal is not _CONTEXT_SEAL:
+            raise TenantAccessDenied("Tenant context was not issued by the trusted resolver.")
         context_company_id = str(UUID(context.company_id))
-    except (ValueError, AttributeError, TypeError) as exc:
+    except (ValueError, AttributeError, TypeError, TenantAccessDenied) as exc:
         raise TenantAccessDenied("Tenant context is invalid.") from exc
 
     if (

@@ -5,7 +5,7 @@ requires a reviewed private membership table, trusted server-side lookup,
 and a verified identity bridge. Never pass user-supplied membership rows here.
 """
 from dataclasses import dataclass
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 from uuid import UUID
 
 
@@ -143,3 +143,40 @@ def require_role(context: TenantContext, *allowed_roles: str) -> None:
         or not context_company_id
     ):
         raise TenantAccessDenied("This role or tenant context is not permitted.")
+
+
+def resolve_tenant_context_with_lookup(
+    *,
+    issuer: Any,
+    subject: Any,
+    expected_issuer: Any,
+    membership_lookup: Callable[[str, str], Iterable[Mapping[str, Any]]],
+) -> TenantContext:
+    """Resolve via an injected trusted server-side lookup; fail closed on errors.
+
+    The caller must validate the authenticated OIDC identity before calling.
+    membership_lookup must be a server-only DB function, never a browser or
+    session-state callback. This adapter does not create a DB connection.
+    """
+    actual_issuer = _required_identity_string(issuer)
+    actual_subject = _required_identity_string(subject)
+    trusted_issuer = _required_identity_string(expected_issuer)
+    if not actual_issuer or not actual_subject or not trusted_issuer:
+        raise TenantAccessDenied("Missing or malformed OIDC identity or configured issuer.")
+    if actual_issuer != trusted_issuer:
+        raise TenantAccessDenied("Unexpected OIDC issuer.")
+    if not callable(membership_lookup):
+        raise TenantAccessDenied("A trusted server-side membership lookup is required.")
+    try:
+        rows = membership_lookup(trusted_issuer, actual_subject)
+        if rows is None or isinstance(rows, (str, bytes, Mapping)):
+            raise TypeError("Membership lookup returned an invalid result.")
+        iterator = iter(rows)
+    except Exception as exc:
+        raise TenantAccessDenied("Membership lookup failed or is invalid.") from exc
+    return resolve_tenant_context(
+        issuer=actual_issuer,
+        subject=actual_subject,
+        expected_issuer=trusted_issuer,
+        membership_rows=iterator,
+    )

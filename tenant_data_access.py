@@ -59,8 +59,11 @@ def tenant_record_filter_params(
         or record_id_field == "company_id"
     ):
         raise TenantAccessDenied("The record ID field is invalid.")
-    if not isinstance(record_id, str) or not record_id.strip():
-        raise TenantAccessDenied("The record ID must be a non-empty string.")
+    if (
+        not isinstance(record_id, str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", record_id)
+    ):
+        raise TenantAccessDenied("The record ID must be a 1-128 character alphanumeric token.")
 
     return tenant_filter_params(
         context,

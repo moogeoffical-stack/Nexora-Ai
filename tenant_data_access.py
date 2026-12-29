@@ -127,6 +127,96 @@ def tenant_log_insert_payload(
     return result
 
 
+
+INSTITUTION_SETTINGS_FIELDS = frozenset({
+    "institution_name",
+    "support_email",
+    "support_phone",
+    "default_language",
+    "policy_text",
+})
+KNOWLEDGE_DOCUMENT_FIELDS = frozenset({
+    "document_id",
+    "title",
+    "content",
+    "content_type",
+    "status",
+})
+
+
+def tenant_institution_settings_update_payload(
+    context: TenantContext,
+    payload: Mapping[str, Any],
+) -> dict[str, str]:
+    """Build a strict owner/admin settings patch with trusted tenant context.
+
+    Credentials, destinations, ownership, roles, and arbitrary secret fields
+    are intentionally excluded. This helper does not persist data.
+    """
+    _trusted_company_id(context)
+    require_role(context, "owner", "admin")
+    if not isinstance(payload, Mapping) or not payload:
+        raise TenantAccessDenied("Institution settings must be a non-empty mapping.")
+    if any(key not in INSTITUTION_SETTINGS_FIELDS for key in payload):
+        raise TenantAccessDenied("Institution settings contain a non-allowlisted field.")
+    if any(
+        not isinstance(value, str) or not value.strip() or len(value) > 5000
+        for value in payload.values()
+    ):
+        raise TenantAccessDenied("Institution setting values must be non-empty strings up to 5000 characters.")
+    for field_name, maximum in (
+        ("institution_name", 160),
+        ("support_email", 254),
+        ("support_phone", 40),
+        ("default_language", 32),
+    ):
+        value = payload.get(field_name)
+        if value is not None and len(value) > maximum:
+            raise TenantAccessDenied(f"{field_name} exceeds its allowed length.")
+    return dict(payload)
+
+
+def tenant_knowledge_document_insert_payload(
+    context: TenantContext,
+    payload: Mapping[str, Any],
+) -> dict[str, str]:
+    """Build an owner/admin-only Knowledge Base insert with trusted ownership."""
+    _trusted_company_id(context)
+    require_role(context, "owner", "admin")
+    if not isinstance(payload, Mapping):
+        raise TenantAccessDenied("Knowledge Base document must be a mapping.")
+    if "company_id" in payload:
+        raise TenantAccessDenied("The tenant ID must come only from the trusted context.")
+    if set(payload) != KNOWLEDGE_DOCUMENT_FIELDS:
+        raise TenantAccessDenied("Knowledge Base document must contain exactly the allowlisted fields.")
+    if any(not isinstance(value, str) or not value.strip() for value in payload.values()):
+        raise TenantAccessDenied("Knowledge Base document fields must be non-empty strings.")
+    if len(payload["document_id"]) > 128 or not re.fullmatch(r"[A-Za-z0-9_-]+", payload["document_id"]):
+        raise TenantAccessDenied("Knowledge Base document ID is invalid.")
+    if len(payload["title"]) > 200 or len(payload["content"]) > 50000:
+        raise TenantAccessDenied("Knowledge Base title or content exceeds its allowed length.")
+    if payload["content_type"] not in {"text/plain", "text/markdown"}:
+        raise TenantAccessDenied("Knowledge Base content type is not allowed.")
+    if payload["status"] not in {"draft", "published"}:
+        raise TenantAccessDenied("Knowledge Base status is not allowed.")
+    result = dict(payload)
+    result["company_id"] = _trusted_company_id(context)
+    return result
+
+
+def tenant_published_knowledge_filter_params(
+    context: TenantContext,
+    filters: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a tenant filter that always restricts normal retrieval to published documents."""
+    if filters is None:
+        filters = {}
+    if not isinstance(filters, Mapping) or "status" in filters:
+        raise TenantAccessDenied("Knowledge Base filters cannot override publication status.")
+    result = tenant_filter_params(context, filters)
+    result["status"] = "eq.published"
+    return result
+
 def tenant_ticket_status_update_payload(
     context: TenantContext,
     payload: Mapping[str, Any],

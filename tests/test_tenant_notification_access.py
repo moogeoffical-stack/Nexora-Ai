@@ -112,6 +112,14 @@ class TenantNotificationDispatchTests(unittest.TestCase):
                 destination=destination(allowed_event_types=["ticket.created", "account.balance_changed"]),
             )
 
+    def test_rejects_malformed_event_type(self):
+        with self.assertRaises(TenantAccessDenied):
+            build_tenant_notification_dispatch(
+                self.tenant_a,
+                event=event(event_type=["ticket.created"]),
+                destination=destination(),
+            )
+
     def test_rejects_destination_that_does_not_allow_event_type(self):
         with self.assertRaises(TenantAccessDenied):
             build_tenant_notification_dispatch(
@@ -123,6 +131,7 @@ class TenantNotificationDispatchTests(unittest.TestCase):
     def test_rejects_unknown_channel_and_missing_secret_reference(self):
         for changes in (
             {"channel": "sms"},
+            {"channel": ["email"]},
             {"secret_ref": ""},
             {"secret_ref": "https://external.invalid/secret"},
         ):

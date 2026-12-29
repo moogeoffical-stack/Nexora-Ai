@@ -109,6 +109,9 @@ class TenantFilterTests(unittest.TestCase):
             tenant_record_filter_params(self.tenant_a, record_id_field="company_id", record_id="some-id")
         with self.assertRaises(TenantAccessDenied):
             tenant_record_filter_params(self.tenant_a, record_id_field="ticket_id", record_id=" ")
+        for unsafe_id in ("NXR-1,company_id.eq." + COMPANY_B, "ticket(id)", "x" * 129):
+            with self.subTest(record_id=unsafe_id), self.assertRaises(TenantAccessDenied):
+                tenant_record_filter_params(self.tenant_a, record_id_field="ticket_id", record_id=unsafe_id)
 
 
 class TenantInsertTests(unittest.TestCase):

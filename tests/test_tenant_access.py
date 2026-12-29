@@ -5,7 +5,7 @@ from tenant_access import (
     TenantAccessDenied,
     TenantContext,
     require_role,
-    resolve_tenant_context,
+    resolve_tenant_context,\n    resolve_tenant_context_with_lookup,
 )
 
 
@@ -189,6 +189,56 @@ class RoleGuardTests(unittest.TestCase):
     def test_untrusted_context_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
             require_role({"role": "owner"}, "owner")
+
+
+
+class TrustedLookupAdapterTests(unittest.TestCase):
+    def test_exact_identity_is_passed_to_lookup(self):
+        calls = []
+        def lookup(issuer, subject):
+            calls.append((issuer, subject))
+            return [row()]
+        context = resolve_tenant_context_with_lookup(
+            issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER,
+            membership_lookup=lookup,
+        )
+        self.assertEqual(calls, [(ISSUER, SUBJECT)])
+        self.assertEqual(context.company_id, COMPANY_ID)
+
+    def test_lookup_exception_fails_closed(self):
+        def lookup(_issuer, _subject):
+            raise RuntimeError("synthetic failure")
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context_with_lookup(
+                issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER,
+                membership_lookup=lookup,
+            )
+
+    def test_invalid_lookup_result_fails_closed(self):
+        for invalid in (None, "not rows", {"issuer": ISSUER}):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(TenantAccessDenied):
+                    resolve_tenant_context_with_lookup(
+                        issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER,
+                        membership_lookup=lambda _issuer, _subject: invalid,
+                    )
+
+    def test_non_callable_lookup_fails_closed(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context_with_lookup(
+                issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER,
+                membership_lookup=None,
+            )
+
+    def test_wrong_issuer_rejected_before_lookup(self):
+        calls = []
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context_with_lookup(
+                issuer="https://attacker.example", subject=SUBJECT,
+                expected_issuer=ISSUER,
+                membership_lookup=lambda *_args: calls.append(True),
+            )
+        self.assertEqual(calls, [])
 
 
 if __name__ == "__main__":

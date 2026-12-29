@@ -255,6 +255,8 @@ def tenant_knowledge_document_read_filter_params(
     document_id: str,
 ) -> dict[str, Any]:
     """Agents may read only published documents; owners/admins may inspect drafts."""
+    # Validate the resolver-issued context before reading any role attribute.
+    _trusted_company_id(context)
     if context.role in {"owner", "admin"}:
         return tenant_record_filter_params(
             context, record_id_field="document_id", record_id=document_id

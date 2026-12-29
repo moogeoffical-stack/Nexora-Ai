@@ -478,6 +478,13 @@ class TenantKnowledgeBaseTests(unittest.TestCase):
             with self.subTest(filters=filters), self.assertRaises(TenantAccessDenied):
                 tenant_published_knowledge_filter_params(self.owner_a, filters)
 
+    def test_knowledge_read_rejects_missing_or_untrusted_context(self):
+        for invalid_context in (None, object()):
+            with self.subTest(context_type=type(invalid_context).__name__), self.assertRaises(TenantAccessDenied):
+                tenant_knowledge_document_read_filter_params(
+                    invalid_context, document_id="policy-1"
+                )
+
     def test_agent_read_rejects_malformed_document_id(self):
         with self.assertRaises(TenantAccessDenied):
             tenant_knowledge_document_read_filter_params(

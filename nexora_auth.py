@@ -40,10 +40,26 @@ def is_allowed_identity(
     subject: object,
     allowed_emails: object,
 ) -> bool:
-    """Require a verified OIDC identity and an explicit email allowlist match."""
-    normalized_email = str(email or "").strip().casefold()
-    verified = email_verified is True or str(email_verified).strip().casefold() == "true"
-    stable_subject = str(subject or "").strip()
+    """Require a verified OIDC identity and an explicit email allowlist match.
+
+    OIDC subject is an opaque identifier: accept only a non-empty string
+    exactly as supplied by the authenticated identity provider. Do not coerce
+    arbitrary objects to strings or trim/normalize the subject.
+    """
+    normalized_email = (
+        email.strip().casefold()
+        if isinstance(email, str)
+        else ""
+    )
+    verified = email_verified is True or (
+        isinstance(email_verified, str)
+        and email_verified.strip().casefold() == "true"
+    )
+    stable_subject = (
+        subject
+        if isinstance(subject, str) and subject and subject == subject.strip()
+        else ""
+    )
     return bool(
         normalized_email
         and verified

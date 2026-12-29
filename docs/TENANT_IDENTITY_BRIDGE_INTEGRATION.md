@@ -2,9 +2,12 @@
 
 ## Status
 
-A fail-closed adapter seam now exists in `tenant_identity_bridge.py`. It validates the authenticated Streamlit user claims against the configured issuer and approved-email allowlist, then delegates to a required server-side membership lookup callable.
+Two fail-closed entry points now exist in `tenant_identity_bridge.py`:
 
-The helper is not wired into `app.py`. No database lookup adapter exists yet, and no production database change has been made. This is an implementation seam, not a live tenant integration.
+- `resolve_streamlit_tenant()` preserves the current restricted owner flow and requires the deployment-wide approved-email allowlist.
+- `resolve_streamlit_member_tenant()` is a separate employee-membership flow. It requires a logged-in Streamlit OIDC identity, exact configured issuer, non-empty exact subject, verified email, and a trusted server-side issuer+subject membership lookup. It does not require the employee email to be in the global owner allowlist.
+
+Both require a server-only lookup adapter. Neither entry point is wired into `app.py`; no database lookup adapter exists yet, and no production database change has been made. These are tested code seams, not a live tenant integration.
 
 ## Required lookup contract
 
@@ -17,22 +20,20 @@ The future adapter must:
 5. Fail closed on network errors, permission errors, malformed responses, and timeouts.
 6. Never accept a company ID, role, issuer, or subject supplied by a form, query parameter, URL, or editable session state.
 
-The bridge then requires exactly one enabled membership, a valid UUID company ID, and one of the currently supported roles: `owner`, `admin`, or `agent`.
+The resolver requires exactly one enabled membership, a valid UUID company ID, and one of the currently supported roles: `owner`, `admin`, or `agent`.
 
-## Multi-company sign-in compatibility blocker
+## Authentication integration remains a separate gate
 
-The existing `require_nexora_access()` gate in `nexora_auth.py` requires every signed-in email to appear in the deployment-wide `nexora_auth.allowed_emails` list. The current `resolve_streamlit_tenant()` bridge also calls the same email-allowlist validator before membership lookup.
+The existing `require_nexora_access()` gate in `nexora_auth.py` still requires every signed-in email to appear in the deployment-wide `nexora_auth.allowed_emails` list. The new member resolver does not remove or bypass that app-level gate because it is not wired into `app.py`.
 
-That is suitable for the current restricted single-owner deployment, but it is not a complete employee-onboarding model for many customer companies: adding every employee to one global allowlist would make access management deployment-wide rather than tenant-managed.
+That is suitable for the current restricted single-owner deployment, but it is not a complete employee-onboarding model for many customer companies. Do not simply remove the current allowlist check from the live app.
 
-Before multi-company activation, design and test a separate authentication path that:
+Before multi-company activation, implement and test a separate app authentication path that:
 - Continues to require a validated, logged-in OIDC identity, an exact configured issuer, a stable non-empty subject, and a verified email.
 - Uses the server-side issuer + subject membership lookup as the authorization decision for ordinary company users.
 - Keeps any platform-owner or emergency-operator allowlist separate from ordinary company membership.
 - Does not authorize by email domain, company name, user-editable session values, or a client-supplied company ID.
 - Preserves the existing single-owner sign-in behavior until the replacement path has passed staging and regression tests.
-
-Do not simply remove the current allowlist check from the live app. Authentication and tenant authorization must be changed together behind an explicit, tested activation gate.
 
 ## Required configuration and database verification
 
@@ -61,11 +62,11 @@ Service-role requests bypass RLS, so every server-side read and update must have
 
 ## Tests required before activation
 
-- Unit tests for the bridge and lookup adapter.
+- Unit tests for both identity bridge entry points and the lookup adapter.
 - Two-tenant database integration tests using synthetic records.
 - Cross-tenant read and update attempts using known record IDs must be denied.
 - Missing, duplicate, disabled, malformed, and unavailable memberships must deny access.
-- Tests proving an authorized employee can sign in through tenant membership without being added to a global owner allowlist, while an identity with no membership is denied.
+- Tests proving an authorized employee can resolve tenant membership without being added to a global owner allowlist, while an identity with no membership is denied.
 - Existing login, ticket, alert, webhook, and security regression tests must remain green.
 
 Staging verification and operational/load checks must also be completed.

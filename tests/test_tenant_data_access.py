@@ -58,7 +58,6 @@ class TenantFilterTests(unittest.TestCase):
         with self.assertRaises(TenantAccessDenied):
             tenant_filter_params(self.tenant_a, ["company_id"])
 
-
     def test_record_filter_always_includes_tenant_and_ticket_id(self):
         params = tenant_record_filter_params(
             self.tenant_a,
@@ -80,6 +79,45 @@ class TenantFilterTests(unittest.TestCase):
             record_id="NXR-SYNTHETIC-SHARED",
         )
         self.assertNotEqual(params_a["company_id"], params_b["company_id"])
+
+    def test_synthetic_read_with_known_shared_ticket_id_is_tenant_scoped(self):
+        # In-memory contract test only; this does not call Supabase/PostgREST.
+        rows = [
+            {"ticket_id": "NXR-SYNTHETIC-SHARED", "company_id": COMPANY_A},
+            {"ticket_id": "NXR-SYNTHETIC-SHARED", "company_id": COMPANY_B},
+        ]
+        params_a = tenant_record_filter_params(
+            self.tenant_a,
+            record_id_field="ticket_id",
+            record_id="NXR-SYNTHETIC-SHARED",
+        )
+        selected_for_a = [
+            row for row in rows
+            if row["ticket_id"] == params_a["ticket_id"].removeprefix("eq.")
+            and row["company_id"] == params_a["company_id"].removeprefix("eq.")
+        ]
+        self.assertEqual(selected_for_a, [rows[0]])
+        self.assertNotIn(rows[1], selected_for_a)
+
+    def test_synthetic_update_with_known_shared_ticket_id_cannot_target_other_tenant(self):
+        # In-memory contract test only; production DB enforcement is not tested.
+        rows = [
+            {"ticket_id": "NXR-SYNTHETIC-SHARED", "company_id": COMPANY_A, "status": "OPEN"},
+            {"ticket_id": "NXR-SYNTHETIC-SHARED", "company_id": COMPANY_B, "status": "OPEN"},
+        ]
+        params_a = tenant_record_filter_params(
+            self.tenant_a,
+            record_id_field="ticket_id",
+            record_id="NXR-SYNTHETIC-SHARED",
+        )
+        for row in rows:
+            if (
+                row["ticket_id"] == params_a["ticket_id"].removeprefix("eq.")
+                and row["company_id"] == params_a["company_id"].removeprefix("eq.")
+            ):
+                row["status"] = "UPDATED-BY-A"
+        self.assertEqual(rows[0]["status"], "UPDATED-BY-A")
+        self.assertEqual(rows[1]["status"], "OPEN")
 
     def test_record_filter_rejects_invalid_field_or_empty_id(self):
         with self.assertRaises(TenantAccessDenied):

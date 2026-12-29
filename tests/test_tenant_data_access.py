@@ -7,6 +7,9 @@ from tenant_data_access import (
     tenant_insert_payload,
     tenant_institution_settings_update_payload,
     tenant_knowledge_document_insert_payload,
+    tenant_knowledge_document_read_filter_params,
+    tenant_knowledge_document_manage_filter_params,
+    tenant_institution_settings_filter_params,
     tenant_published_knowledge_filter_params,
     tenant_log_insert_payload,
     tenant_record_filter_params,
@@ -380,6 +383,44 @@ class TenantKnowledgeBaseTests(unittest.TestCase):
             tenant_published_knowledge_filter_params(
                 self.owner_a, {"status": "eq.draft"}
             )
+
+
+    def test_settings_lookup_is_always_tenant_scoped(self):
+        params_a = tenant_institution_settings_filter_params(self.owner_a)
+        params_b = tenant_institution_settings_filter_params(self.owner_b)
+        self.assertEqual(params_a["company_id"], f"eq.{COMPANY_A}")
+        self.assertEqual(params_b["company_id"], f"eq.{COMPANY_B}")
+
+    def test_agent_reads_only_published_knowledge_document(self):
+        params = tenant_knowledge_document_read_filter_params(
+            self.agent_a, document_id="shared-doc"
+        )
+        self.assertEqual(params["company_id"], f"eq.{COMPANY_A}")
+        self.assertEqual(params["document_id"], "eq.shared-doc")
+        self.assertEqual(params["status"], "eq.published")
+
+    def test_owner_can_read_draft_but_agent_cannot(self):
+        owner_params = tenant_knowledge_document_read_filter_params(
+            self.owner_a, document_id="draft-doc"
+        )
+        self.assertEqual(owner_params["company_id"], f"eq.{COMPANY_A}")
+        self.assertNotIn("status", owner_params)
+        agent_params = tenant_knowledge_document_read_filter_params(
+            self.agent_a, document_id="draft-doc"
+        )
+        self.assertEqual(agent_params["status"], "eq.published")
+
+    def test_only_owner_admin_can_manage_knowledge_document(self):
+        params = tenant_knowledge_document_manage_filter_params(
+            self.owner_a, document_id="policy-1"
+        )
+        self.assertEqual(params["company_id"], f"eq.{COMPANY_A}")
+        self.assertEqual(params["document_id"], "eq.policy-1")
+        with self.assertRaises(TenantAccessDenied):
+            tenant_knowledge_document_manage_filter_params(
+                self.agent_a, document_id="policy-1"
+            )
+
 
 
 if __name__ == "__main__":

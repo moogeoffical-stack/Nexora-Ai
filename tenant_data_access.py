@@ -46,9 +46,8 @@ def tenant_insert_payload(
         raise TenantAccessDenied("Tenant insert payload must be a mapping.")
 
     company_id = _trusted_company_id(context)
-    supplied_company_id = payload.get("company_id")
-    if supplied_company_id is not None and supplied_company_id != company_id:
-        raise TenantAccessDenied("A caller cannot assign a record to another tenant.")
+    if "company_id" in payload:
+        raise TenantAccessDenied("The tenant ID must come only from the trusted context.")
 
     result = dict(payload)
     result["company_id"] = company_id

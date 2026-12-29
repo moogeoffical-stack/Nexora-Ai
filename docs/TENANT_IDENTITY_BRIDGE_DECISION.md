@@ -81,3 +81,11 @@ Nexora must enforce tenant isolation as a security invariant, not as a UI conven
 - Run concurrency and load tests at the 1,000-tenant target, including simultaneous ticket traffic, and measure latency, database load, queue isolation, and error handling.
 
 No production rollout or multi-tenant readiness claim is permitted until all applicable acceptance tests pass and the full migration, policies, app changes, and operational controls receive explicit review and approval.
+
+
+## Branch-only implementation checkpoint (2026-12-29)
+- Added a pure `is_trusted_oidc_issuer(issuer, expected_issuer)` helper to `nexora_auth.py`. It requires an exact non-empty string match and rejects missing/non-string values.
+- Added unit tests for exact match, unexpected issuer, missing/non-string values, and whitespace-mismatched issuer values.
+- This helper is not yet wired into `require_nexora_access` or `app.py`. It does not prove which claims the deployed Streamlit runtime exposes and does not replace OIDC token validation by Streamlit.
+- `requirements.txt` remains unpinned. Do not enable this helper in the live authentication flow until the deployed Streamlit version and the authenticated `st.user.iss` claim are verified without logging tokens or personal claim data.
+- The membership SQL remains draft-only; no SQL, Supabase policy, RLS, secret, or production changes were made.

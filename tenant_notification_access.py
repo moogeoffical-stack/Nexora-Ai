@@ -52,7 +52,7 @@ def build_tenant_notification_dispatch(
 
     if not isinstance(event_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", event_id):
         raise TenantAccessDenied("Notification event ID is invalid.")
-    if event_type not in ALLOWED_EVENT_TYPES:
+    if not isinstance(event_type, str) or event_type not in ALLOWED_EVENT_TYPES:
         raise TenantAccessDenied("Notification event type is not allowed.")
     if not isinstance(idempotency_key, str) or not re.fullmatch(
         r"[A-Za-z0-9_-]{1,128}", idempotency_key
@@ -62,7 +62,7 @@ def build_tenant_notification_dispatch(
         r"[A-Za-z0-9_-]{1,128}", destination_id
     ):
         raise TenantAccessDenied("Notification destination ID is invalid.")
-    if channel not in ALLOWED_CHANNELS:
+    if not isinstance(channel, str) or channel not in ALLOWED_CHANNELS:
         raise TenantAccessDenied("Notification channel is not allowed.")
     if destination.get("enabled") is not True:
         raise TenantAccessDenied("Notification destination is disabled.")

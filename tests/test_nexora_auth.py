@@ -173,6 +173,36 @@ class NexoraAuthTests(unittest.TestCase):
             )
         )
 
+    def test_denies_non_string_subject(self):
+        self.assertFalse(
+            is_allowed_identity(
+                "owner@example.com",
+                True,
+                12345,
+                ["owner@example.com"],
+            )
+        )
+
+    def test_denies_whitespace_padded_subject_without_normalizing_it(self):
+        self.assertFalse(
+            is_allowed_identity(
+                "owner@example.com",
+                True,
+                " google-subject-123 ",
+                ["owner@example.com"],
+            )
+        )
+
+    def test_denies_non_string_email(self):
+        self.assertFalse(
+            is_allowed_identity(
+                12345,
+                True,
+                "google-subject-123",
+                ["owner@example.com"],
+            )
+        )
+
     def test_denies_unknown_email(self):
         self.assertFalse(
             is_allowed_identity(

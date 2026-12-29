@@ -86,6 +86,31 @@ class TenantFilterTests(unittest.TestCase):
                 self.assertEqual(params_a, {"company_id": f"eq.{COMPANY_A}"})
                 self.assertEqual(params_b, {"company_id": f"eq.{COMPANY_B}"})
 
+    def test_ticket_and_audit_list_contracts_do_not_mix_tenant_rows(self):
+        synthetic_tables = {
+            "tickets": [
+                {"ticket_id": "shared", "company_id": COMPANY_A},
+                {"ticket_id": "shared", "company_id": COMPANY_B},
+            ],
+            "logs": [
+                {"id": "same-id", "company_id": COMPANY_A},
+                {"id": "same-id", "company_id": COMPANY_B},
+            ],
+        }
+        builders = {
+            "tickets": tenant_ticket_list_filter_params,
+            "logs": tenant_audit_log_list_filter_params,
+        }
+        for table, rows in synthetic_tables.items():
+            for context, expected in (
+                (self.tenant_a, COMPANY_A),
+                (self.tenant_b, COMPANY_B),
+            ):
+                with self.subTest(table=table, tenant=expected):
+                    selected = apply_synthetic_record_filter(rows, builders[table](context))
+                    self.assertEqual(len(selected), 1)
+                    self.assertEqual(selected[0]["company_id"], expected)
+
     def test_caller_cannot_override_company_filter(self):
         with self.assertRaises(TenantAccessDenied):
             tenant_filter_params(self.tenant_a, {"company_id": f"eq.{COMPANY_B}"})

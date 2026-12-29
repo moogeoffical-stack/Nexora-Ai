@@ -2,7 +2,10 @@ import unittest
 from types import SimpleNamespace
 
 from tenant_access import TenantAccessDenied
-from tenant_identity_bridge import resolve_streamlit_tenant
+from tenant_identity_bridge import (
+    resolve_streamlit_member_tenant,
+    resolve_streamlit_tenant,
+)
 
 
 ISSUER = "https://accounts.google.com"
@@ -53,6 +56,39 @@ class TenantIdentityBridgeTests(unittest.TestCase):
         self.assertEqual(context.company_id, COMPANY_A)
         self.assertEqual(context.role, "owner")
         self.assertEqual(calls, [(ISSUER, SUBJECT)])
+
+    def test_member_flow_allows_verified_employee_outside_global_owner_allowlist(self):
+        employee = user(email="employee@customer.example")
+
+        context = resolve_streamlit_member_tenant(
+            user=employee,
+            expected_issuer=ISSUER,
+            membership_lookup=lambda issuer, subject: [
+                membership(role="agent")
+            ],
+        )
+
+        self.assertEqual(context.company_id, COMPANY_A)
+        self.assertEqual(context.role, "agent")
+
+    def test_member_flow_denies_identity_without_membership(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_member_tenant(
+                user=user(email="employee@customer.example"),
+                expected_issuer=ISSUER,
+                membership_lookup=lambda *_: [],
+            )
+
+    def test_member_flow_rejects_unverified_email_before_lookup(self):
+        def lookup(*_args):
+            self.fail("Lookup must not run for an unverified email.")
+
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_member_tenant(
+                user=user(email="employee@customer.example", email_verified=False),
+                expected_issuer=ISSUER,
+                membership_lookup=lookup,
+            )
 
     def test_rejects_untrusted_issuer_before_lookup(self):
         def lookup(*_args):

@@ -1,4 +1,4 @@
-"""Unit tests for Nexora's fail-closed tenant membership primitives."""
+""""Unit tests for Nexora's fail-closed tenant membership primitives."""
 import unittest
 
 from tenant_access import (
@@ -76,12 +76,7 @@ class ResolveTenantContextTests(unittest.TestCase):
 
     def test_malformed_row_fails_closed_even_if_valid_membership_is_also_present(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject=SUBJECT,
-                expected_issuer=ISSUER,
-                membership_rows=[row(), None],
-            )
+            resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[row(), None])
 
     def test_invalid_role_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
@@ -138,6 +133,31 @@ class TrustedLookupAdapterTests(unittest.TestCase):
         context = resolve_tenant_context_with_lookup(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_lookup=lookup)
         self.assertEqual(calls, [(ISSUER, SUBJECT)])
         self.assertEqual(context.company_id, COMPANY_ID)
+
+    def test_lookup_rejects_untrusted_metadata_arguments(self):
+        # The adapter accepts no email, company name, company ID, or role
+        # arguments: membership ownership comes only from the trusted lookup.
+        with self.assertRaises(TypeError):
+            resolve_tenant_context_with_lookup(
+                issuer=ISSUER,
+                subject=SUBJECT,
+                expected_issuer=ISSUER,
+                membership_lookup=lambda _issuer, _subject: [row()],
+                email="owner@example.com",
+                company_id=COMPANY_ID,
+                role="owner",
+            )
+
+    def test_malformed_subject_is_rejected_before_lookup(self):
+        calls = []
+        with self.assertRaises(TenantAccessDenied):
+            resolve_tenant_context_with_lookup(
+                issuer=ISSUER,
+                subject=" ",
+                expected_issuer=ISSUER,
+                membership_lookup=lambda *_args: calls.append(True),
+            )
+        self.assertEqual(calls, [])
 
     def test_lookup_exception_fails_closed(self):
         def lookup(_issuer, _subject):

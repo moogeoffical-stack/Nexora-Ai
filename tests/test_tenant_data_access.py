@@ -13,6 +13,7 @@ from tenant_data_access import (
 ISSUER = "https://accounts.google.com"
 COMPANY_A = "dc183534-36d8-46dc-bca8-48a3707ece4f"
 COMPANY_B = "6d7c54df-68d1-4e95-b11f-2a29ac3c00f7"
+SHARED_TICKET_ID = "NXR-SYNTHETIC-SHARED"
 
 
 def context_for(subject, company_id):
@@ -28,6 +29,26 @@ def context_for(subject, company_id):
             "enabled": True,
         }],
     )
+
+
+def synthetic_rows():
+    # Same record identifier deliberately exists in both tenants.
+    return [
+        {"ticket_id": SHARED_TICKET_ID, "company_id": COMPANY_A, "status": "OPEN"},
+        {"ticket_id": SHARED_TICKET_ID, "company_id": COMPANY_B, "status": "OPEN"},
+    ]
+
+
+def apply_synthetic_record_filter(rows, params):
+    # Simulates the equality semantics of the generated PostgREST filters.
+    return [
+        row for row in rows
+        if all(
+            str(row.get(key)) == value.removeprefix("eq.")
+            for key, value in params.items()
+            if key != "select"
+        )
+    ]
 
 
 class TenantFilterTests(unittest.TestCase):
@@ -55,54 +76,53 @@ class TenantFilterTests(unittest.TestCase):
 
     def test_record_filter_always_includes_tenant_and_ticket_id(self):
         params = tenant_record_filter_params(
-            self.tenant_a, record_id_field="ticket_id", record_id="NXR-SYNTHETIC-SHARED"
+            self.tenant_a, record_id_field="ticket_id", record_id=SHARED_TICKET_ID
         )
         self.assertEqual(params["company_id"], f"eq.{COMPANY_A}")
-        self.assertEqual(params["ticket_id"], "eq.NXR-SYNTHETIC-SHARED")
+        self.assertEqual(params["ticket_id"], f"eq.{SHARED_TICKET_ID}")
 
     def test_same_known_record_id_is_scoped_differently_for_each_tenant(self):
         params_a = tenant_record_filter_params(
-            self.tenant_a, record_id_field="ticket_id", record_id="NXR-SYNTHETIC-SHARED"
+            self.tenant_a, record_id_field="ticket_id", record_id=SHARED_TICKET_ID
         )
         params_b = tenant_record_filter_params(
-            self.tenant_b, record_id_field="ticket_id", record_id="NXR-SYNTHETIC-SHARED"
+            self.tenant_b, record_id_field="ticket_id", record_id=SHARED_TICKET_ID
         )
-        self.assertNotEqual(params_a["company_id"], params_b["company_id"])
+        self.assertEqual(params_a["company_id"], f"eq.{COMPANY_A}")
+        self.assertEqual(params_b["company_id"], f"eq.{COMPANY_B}")
 
-    def test_synthetic_read_with_known_shared_ticket_id_is_tenant_scoped(self):
+    def test_each_tenant_reads_only_its_own_row_for_a_shared_record_id(self):
         # In-memory contract test only; this does not call Supabase/PostgREST.
-        rows = [
-            {"ticket_id": "NXR-SYNTHETIC-SHARED", "company_id": COMPANY_A},
-            {"ticket_id": "NXR-SYNTHETIC-SHARED", "company_id": COMPANY_B},
-        ]
-        params_a = tenant_record_filter_params(
-            self.tenant_a, record_id_field="ticket_id", record_id="NXR-SYNTHETIC-SHARED"
-        )
-        selected_for_a = [
-            row for row in rows
-            if row["ticket_id"] == params_a["ticket_id"].removeprefix("eq.")
-            and row["company_id"] == params_a["company_id"].removeprefix("eq.")
-        ]
-        self.assertEqual(selected_for_a, [rows[0]])
-        self.assertNotIn(rows[1], selected_for_a)
+        rows = synthetic_rows()
+        for context, expected_company, denied_company in (
+            (self.tenant_a, COMPANY_A, COMPANY_B),
+            (self.tenant_b, COMPANY_B, COMPANY_A),
+        ):
+            with self.subTest(company=expected_company):
+                params = tenant_record_filter_params(
+                    context, record_id_field="ticket_id", record_id=SHARED_TICKET_ID
+                )
+                selected = apply_synthetic_record_filter(rows, params)
+                self.assertEqual(len(selected), 1)
+                self.assertEqual(selected[0]["company_id"], expected_company)
+                self.assertNotEqual(selected[0]["company_id"], denied_company)
 
-    def test_synthetic_update_with_known_shared_ticket_id_cannot_target_other_tenant(self):
+    def test_each_tenant_updates_only_its_own_row_for_a_shared_record_id(self):
         # In-memory contract test only; production DB enforcement is not tested.
-        rows = [
-            {"ticket_id": "NXR-SYNTHETIC-SHARED", "company_id": COMPANY_A, "status": "OPEN"},
-            {"ticket_id": "NXR-SYNTHETIC-SHARED", "company_id": COMPANY_B, "status": "OPEN"},
-        ]
-        params_a = tenant_record_filter_params(
-            self.tenant_a, record_id_field="ticket_id", record_id="NXR-SYNTHETIC-SHARED"
-        )
-        for row in rows:
-            if (
-                row["ticket_id"] == params_a["ticket_id"].removeprefix("eq.")
-                and row["company_id"] == params_a["company_id"].removeprefix("eq.")
-            ):
-                row["status"] = "UPDATED-BY-A"
-        self.assertEqual(rows[0]["status"], "UPDATED-BY-A")
-        self.assertEqual(rows[1]["status"], "OPEN")
+        rows = synthetic_rows()
+        for context, expected_company, other_company in (
+            (self.tenant_a, COMPANY_A, COMPANY_B),
+            (self.tenant_b, COMPANY_B, COMPANY_A),
+        ):
+            with self.subTest(company=expected_company):
+                params = tenant_record_filter_params(
+                    context, record_id_field="ticket_id", record_id=SHARED_TICKET_ID
+                )
+                selected = apply_synthetic_record_filter(rows, params)
+                self.assertEqual(len(selected), 1)
+                selected[0]["status"] = f"UPDATED-BY-{expected_company}"
+                other = next(row for row in rows if row["company_id"] == other_company)
+                self.assertEqual(other["status"], "OPEN")
 
     def test_record_filter_rejects_invalid_field_or_empty_id(self):
         with self.assertRaises(TenantAccessDenied):

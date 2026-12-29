@@ -6,6 +6,7 @@ from tenant_data_access import (
     tenant_filter_params,
     tenant_insert_payload,
     tenant_record_filter_params,
+    tenant_ticket_status_update_payload,
 )
 
 
@@ -35,10 +36,7 @@ class TenantFilterTests(unittest.TestCase):
         self.tenant_b = context_for("identity-b", COMPANY_B)
 
     def test_filter_always_contains_resolved_company_id(self):
-        params = tenant_filter_params(
-            self.tenant_a,
-            {"ticket_id": "eq.NXR-SYNTHETIC-A"},
-        )
+        params = tenant_filter_params(self.tenant_a, {"ticket_id": "eq.NXR-SYNTHETIC-A"})
         self.assertEqual(params["company_id"], f"eq.{COMPANY_A}")
         self.assertEqual(params["ticket_id"], "eq.NXR-SYNTHETIC-A")
 
@@ -49,10 +47,7 @@ class TenantFilterTests(unittest.TestCase):
 
     def test_caller_cannot_override_company_filter(self):
         with self.assertRaises(TenantAccessDenied):
-            tenant_filter_params(
-                self.tenant_a,
-                {"company_id": f"eq.{COMPANY_B}"},
-            )
+            tenant_filter_params(self.tenant_a, {"company_id": f"eq.{COMPANY_B}"})
 
     def test_non_mapping_filters_are_denied(self):
         with self.assertRaises(TenantAccessDenied):
@@ -60,23 +55,17 @@ class TenantFilterTests(unittest.TestCase):
 
     def test_record_filter_always_includes_tenant_and_ticket_id(self):
         params = tenant_record_filter_params(
-            self.tenant_a,
-            record_id_field="ticket_id",
-            record_id="NXR-SYNTHETIC-SHARED",
+            self.tenant_a, record_id_field="ticket_id", record_id="NXR-SYNTHETIC-SHARED"
         )
         self.assertEqual(params["company_id"], f"eq.{COMPANY_A}")
         self.assertEqual(params["ticket_id"], "eq.NXR-SYNTHETIC-SHARED")
 
     def test_same_known_record_id_is_scoped_differently_for_each_tenant(self):
         params_a = tenant_record_filter_params(
-            self.tenant_a,
-            record_id_field="ticket_id",
-            record_id="NXR-SYNTHETIC-SHARED",
+            self.tenant_a, record_id_field="ticket_id", record_id="NXR-SYNTHETIC-SHARED"
         )
         params_b = tenant_record_filter_params(
-            self.tenant_b,
-            record_id_field="ticket_id",
-            record_id="NXR-SYNTHETIC-SHARED",
+            self.tenant_b, record_id_field="ticket_id", record_id="NXR-SYNTHETIC-SHARED"
         )
         self.assertNotEqual(params_a["company_id"], params_b["company_id"])
 
@@ -87,9 +76,7 @@ class TenantFilterTests(unittest.TestCase):
             {"ticket_id": "NXR-SYNTHETIC-SHARED", "company_id": COMPANY_B},
         ]
         params_a = tenant_record_filter_params(
-            self.tenant_a,
-            record_id_field="ticket_id",
-            record_id="NXR-SYNTHETIC-SHARED",
+            self.tenant_a, record_id_field="ticket_id", record_id="NXR-SYNTHETIC-SHARED"
         )
         selected_for_a = [
             row for row in rows
@@ -106,9 +93,7 @@ class TenantFilterTests(unittest.TestCase):
             {"ticket_id": "NXR-SYNTHETIC-SHARED", "company_id": COMPANY_B, "status": "OPEN"},
         ]
         params_a = tenant_record_filter_params(
-            self.tenant_a,
-            record_id_field="ticket_id",
-            record_id="NXR-SYNTHETIC-SHARED",
+            self.tenant_a, record_id_field="ticket_id", record_id="NXR-SYNTHETIC-SHARED"
         )
         for row in rows:
             if (
@@ -121,17 +106,9 @@ class TenantFilterTests(unittest.TestCase):
 
     def test_record_filter_rejects_invalid_field_or_empty_id(self):
         with self.assertRaises(TenantAccessDenied):
-            tenant_record_filter_params(
-                self.tenant_a,
-                record_id_field="company_id",
-                record_id="some-id",
-            )
+            tenant_record_filter_params(self.tenant_a, record_id_field="company_id", record_id="some-id")
         with self.assertRaises(TenantAccessDenied):
-            tenant_record_filter_params(
-                self.tenant_a,
-                record_id_field="ticket_id",
-                record_id=" ",
-            )
+            tenant_record_filter_params(self.tenant_a, record_id_field="ticket_id", record_id=" ")
 
 
 class TenantInsertTests(unittest.TestCase):
@@ -146,21 +123,50 @@ class TenantInsertTests(unittest.TestCase):
 
     def test_insert_rejects_another_tenants_company_id(self):
         with self.assertRaises(TenantAccessDenied):
-            tenant_insert_payload(
-                self.tenant_a,
-                {"ticket_id": "NXR-SYNTHETIC-B", "company_id": COMPANY_B},
-            )
+            tenant_insert_payload(self.tenant_a, {"ticket_id": "NXR-SYNTHETIC-B", "company_id": COMPANY_B})
 
     def test_insert_rejects_even_matching_caller_supplied_company_id(self):
         with self.assertRaises(TenantAccessDenied):
-            tenant_insert_payload(
-                self.tenant_a,
-                {"ticket_id": "NXR-SYNTHETIC-A", "company_id": COMPANY_A},
-            )
+            tenant_insert_payload(self.tenant_a, {"ticket_id": "NXR-SYNTHETIC-A", "company_id": COMPANY_A})
 
     def test_insert_rejects_non_mapping_payload(self):
         with self.assertRaises(TenantAccessDenied):
             tenant_insert_payload(self.tenant_a, ["not", "a", "mapping"])
+
+
+class TenantTicketStatusUpdateTests(unittest.TestCase):
+    def setUp(self):
+        self.tenant_a = context_for("identity-a", COMPANY_A)
+
+    def test_allows_only_ticket_delivery_status_fields(self):
+        payload = tenant_ticket_status_update_payload(
+            self.tenant_a,
+            {"email_status": "Sent", "delivery_status": "Webhook accepted"},
+        )
+        self.assertEqual(payload, {"email_status": "Sent", "delivery_status": "Webhook accepted"})
+
+    def test_rejects_company_id_and_record_id_in_update_body(self):
+        for payload in (
+            {"company_id": COMPANY_B},
+            {"ticket_id": "NXR-SYNTHETIC-B"},
+            {"email_status": "Sent", "company_id": COMPANY_A},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(TenantAccessDenied):
+                tenant_ticket_status_update_payload(self.tenant_a, payload)
+
+    def test_rejects_empty_or_non_mapping_update(self):
+        for payload in ({}, None, ["email_status", "Sent"]):
+            with self.subTest(payload=payload), self.assertRaises(TenantAccessDenied):
+                tenant_ticket_status_update_payload(self.tenant_a, payload)
+
+    def test_rejects_invalid_status_values(self):
+        for payload in (
+            {"email_status": ""},
+            {"delivery_status": None},
+            {"delivery_status": "x" * 161},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(TenantAccessDenied):
+                tenant_ticket_status_update_payload(self.tenant_a, payload)
 
 
 if __name__ == "__main__":

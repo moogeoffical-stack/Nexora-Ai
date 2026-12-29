@@ -3,6 +3,21 @@
 from collections.abc import Iterable
 
 
+def is_trusted_oidc_issuer(issuer: object, expected_issuer: object) -> bool:
+    """Require the authenticated OIDC issuer to exactly match server config.
+
+    This is a pure validation primitive. The caller must obtain issuer from
+    the validated server-side identity session, never from client input.
+    """
+    return bool(
+        isinstance(issuer, str)
+        and issuer
+        and isinstance(expected_issuer, str)
+        and expected_issuer
+        and issuer == expected_issuer
+    )
+
+
 def normalize_allowed_emails(values: object) -> set[str]:
     """Return a normalized email allowlist from a list/tuple or comma-separated string."""
     if isinstance(values, str):

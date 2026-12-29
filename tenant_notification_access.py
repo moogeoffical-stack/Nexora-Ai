@@ -67,7 +67,7 @@ def build_tenant_notification_dispatch(
     if destination.get("enabled") is not True:
         raise TenantAccessDenied("Notification destination is disabled.")
     if not isinstance(secret_ref, str) or not re.fullmatch(
-        r"[A-Za-z0-9_./:-]{1,160}", secret_ref
+        r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+){1,5}", secret_ref
     ):
         raise TenantAccessDenied("A valid server-side secret reference is required.")
 

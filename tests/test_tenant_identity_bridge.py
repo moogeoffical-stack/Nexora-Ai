@@ -1,0 +1,142 @@
+import unittest
+from types import SimpleNamespace
+
+from tenant_access import TenantAccessDenied
+from tenant_identity_bridge import resolve_streamlit_tenant
+
+
+ISSUER = "https://accounts.google.com"
+SUBJECT = "google-subject-123"
+COMPANY_A = "dc183534-36d8-46dc-bca8-48a3707ece4f"
+ALLOWLIST = ["owner@example.com"]
+
+
+def user(**overrides):
+    values = {
+        "is_logged_in": True,
+        "iss": ISSUER,
+        "sub": SUBJECT,
+        "email": "owner@example.com",
+        "email_verified": True,
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def membership(issuer=ISSUER, subject=SUBJECT, company_id=COMPANY_A, **overrides):
+    row = {
+        "issuer": issuer,
+        "subject": subject,
+        "company_id": company_id,
+        "role": "owner",
+        "enabled": True,
+    }
+    row.update(overrides)
+    return row
+
+
+class TenantIdentityBridgeTests(unittest.TestCase):
+    def test_resolves_trusted_server_side_membership(self):
+        calls = []
+
+        def lookup(issuer, subject):
+            calls.append((issuer, subject))
+            return [membership()]
+
+        context = resolve_streamlit_tenant(
+            user=user(),
+            allowed_emails=ALLOWLIST,
+            expected_issuer=ISSUER,
+            membership_lookup=lookup,
+        )
+
+        self.assertEqual(context.company_id, COMPANY_A)
+        self.assertEqual(context.role, "owner")
+        self.assertEqual(calls, [(ISSUER, SUBJECT)])
+
+    def test_rejects_untrusted_issuer_before_lookup(self):
+        def lookup(*_args):
+            self.fail("Lookup must not run for an untrusted issuer.")
+
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_tenant(
+                user=user(iss="https://attacker.example"),
+                allowed_emails=ALLOWLIST,
+                expected_issuer=ISSUER,
+                membership_lookup=lookup,
+            )
+
+    def test_rejects_unverified_or_unapproved_email_before_lookup(self):
+        for identity in (
+            user(email_verified=False),
+            user(email="other@example.com"),
+        ):
+            with self.subTest(identity=identity):
+                with self.assertRaises(TenantAccessDenied):
+                    resolve_streamlit_tenant(
+                        user=identity,
+                        allowed_emails=ALLOWLIST,
+                        expected_issuer=ISSUER,
+                        membership_lookup=lambda *_: [membership()],
+                    )
+
+    def test_rejects_logged_out_user(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_tenant(
+                user=user(is_logged_in=False),
+                allowed_emails=ALLOWLIST,
+                expected_issuer=ISSUER,
+                membership_lookup=lambda *_: [membership()],
+            )
+
+    def test_rejects_missing_membership(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_tenant(
+                user=user(),
+                allowed_emails=ALLOWLIST,
+                expected_issuer=ISSUER,
+                membership_lookup=lambda *_: [],
+            )
+
+    def test_rejects_duplicate_membership(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_tenant(
+                user=user(),
+                allowed_emails=ALLOWLIST,
+                expected_issuer=ISSUER,
+                membership_lookup=lambda *_: [membership(), membership()],
+            )
+
+    def test_rejects_disabled_membership(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_tenant(
+                user=user(),
+                allowed_emails=ALLOWLIST,
+                expected_issuer=ISSUER,
+                membership_lookup=lambda *_: [membership(enabled=False)],
+            )
+
+    def test_fails_closed_when_lookup_raises(self):
+        def lookup(*_args):
+            raise RuntimeError("database unavailable")
+
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_tenant(
+                user=user(),
+                allowed_emails=ALLOWLIST,
+                expected_issuer=ISSUER,
+                membership_lookup=lookup,
+            )
+
+    def test_rejects_missing_lookup_adapter(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_tenant(
+                user=user(),
+                allowed_emails=ALLOWLIST,
+                expected_issuer=ISSUER,
+                membership_lookup=None,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

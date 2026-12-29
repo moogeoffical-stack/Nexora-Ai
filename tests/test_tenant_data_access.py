@@ -109,11 +109,13 @@ class TenantFilterTests(unittest.TestCase):
 
     def test_each_tenant_updates_only_its_own_row_for_a_shared_record_id(self):
         # In-memory contract test only; production DB enforcement is not tested.
-        rows = synthetic_rows()
         for context, expected_company, other_company in (
             (self.tenant_a, COMPANY_A, COMPANY_B),
             (self.tenant_b, COMPANY_B, COMPANY_A),
         ):
+            # Start each subcase from pristine rows so the first update cannot
+            # contaminate the second tenant's isolation assertion.
+            rows = synthetic_rows()
             with self.subTest(company=expected_company):
                 params = tenant_record_filter_params(
                     context, record_id_field="ticket_id", record_id=SHARED_TICKET_ID

@@ -19,6 +19,21 @@ The future adapter must:
 
 The bridge then requires exactly one enabled membership, a valid UUID company ID, and one of the currently supported roles: `owner`, `admin`, or `agent`.
 
+## Multi-company sign-in compatibility blocker
+
+The existing `require_nexora_access()` gate in `nexora_auth.py` requires every signed-in email to appear in the deployment-wide `nexora_auth.allowed_emails` list. The current `resolve_streamlit_tenant()` bridge also calls the same email-allowlist validator before membership lookup.
+
+That is suitable for the current restricted single-owner deployment, but it is not a complete employee-onboarding model for many customer companies: adding every employee to one global allowlist would make access management deployment-wide rather than tenant-managed.
+
+Before multi-company activation, design and test a separate authentication path that:
+- Continues to require a validated, logged-in OIDC identity, an exact configured issuer, a stable non-empty subject, and a verified email.
+- Uses the server-side issuer + subject membership lookup as the authorization decision for ordinary company users.
+- Keeps any platform-owner or emergency-operator allowlist separate from ordinary company membership.
+- Does not authorize by email domain, company name, user-editable session values, or a client-supplied company ID.
+- Preserves the existing single-owner sign-in behavior until the replacement path has passed staging and regression tests.
+
+Do not simply remove the current allowlist check from the live app. Authentication and tenant authorization must be changed together behind an explicit, tested activation gate.
+
 ## Required configuration and database verification
 
 Before implementing the adapter, an authorized project operator must verify—without exposing secrets:
@@ -50,8 +65,10 @@ Service-role requests bypass RLS, so every server-side read and update must have
 - Two-tenant database integration tests using synthetic records.
 - Cross-tenant read and update attempts using known record IDs must be denied.
 - Missing, duplicate, disabled, malformed, and unavailable memberships must deny access.
+- Tests proving an authorized employee can sign in through tenant membership without being added to a global owner allowlist, while an identity with no membership is denied.
 - Existing login, ticket, alert, webhook, and security regression tests must remain green.
-- Staging verification and operational/load checks must be completed.
+
+Staging verification and operational/load checks must also be completed.
 
 ## Safety boundary
 

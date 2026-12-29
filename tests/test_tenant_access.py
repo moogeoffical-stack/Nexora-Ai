@@ -5,7 +5,8 @@ from tenant_access import (
     TenantAccessDenied,
     TenantContext,
     require_role,
-    resolve_tenant_context,\n    resolve_tenant_context_with_lookup,
+    resolve_tenant_context,
+    resolve_tenant_context_with_lookup,
 )
 
 
@@ -28,12 +29,7 @@ def row(**overrides):
 
 class ResolveTenantContextTests(unittest.TestCase):
     def test_resolves_one_enabled_membership(self):
-        context = resolve_tenant_context(
-            issuer=ISSUER,
-            subject=SUBJECT,
-            expected_issuer=ISSUER,
-            membership_rows=[row()],
-        )
+        context = resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[row()])
         self.assertEqual(context.company_id, COMPANY_ID)
         self.assertEqual(context.role, "owner")
         self.assertEqual(context.issuer, ISSUER)
@@ -41,143 +37,67 @@ class ResolveTenantContextTests(unittest.TestCase):
 
     def test_unknown_identity_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject="unknown-subject",
-                expected_issuer=ISSUER,
-                membership_rows=[row()],
-            )
+            resolve_tenant_context(issuer=ISSUER, subject="unknown-subject", expected_issuer=ISSUER, membership_rows=[row()])
 
     def test_wrong_issuer_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer="https://attacker.example",
-                subject=SUBJECT,
-                expected_issuer=ISSUER,
-                membership_rows=[row()],
-            )
+            resolve_tenant_context(issuer="https://attacker.example", subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[row()])
 
     def test_whitespace_padded_issuer_is_denied_not_normalized(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=f" {ISSUER}",
-                subject=SUBJECT,
-                expected_issuer=ISSUER,
-                membership_rows=[row()],
-            )
+            resolve_tenant_context(issuer=f" {ISSUER}", subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[row()])
 
     def test_whitespace_padded_expected_issuer_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject=SUBJECT,
-                expected_issuer=f"{ISSUER} ",
-                membership_rows=[row()],
-            )
+            resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=f"{ISSUER} ", membership_rows=[row()])
 
     def test_whitespace_padded_subject_is_denied_not_normalized(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject=f" {SUBJECT}",
-                expected_issuer=ISSUER,
-                membership_rows=[row()],
-            )
+            resolve_tenant_context(issuer=ISSUER, subject=f" {SUBJECT}", expected_issuer=ISSUER, membership_rows=[row()])
 
     def test_disabled_membership_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject=SUBJECT,
-                expected_issuer=ISSUER,
-                membership_rows=[row(enabled=False)],
-            )
+            resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[row(enabled=False)])
 
     def test_duplicate_memberships_are_denied(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject=SUBJECT,
-                expected_issuer=ISSUER,
-                membership_rows=[row(), row(role="agent")],
-            )
+            resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[row(), row(role="agent")])
 
     def test_membership_lookup_exception_is_denied(self):
         def failing_lookup():
             yield row()
             raise RuntimeError("synthetic database lookup failure")
-
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject=SUBJECT,
-                expected_issuer=ISSUER,
-                membership_rows=failing_lookup(),
-            )
+            resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_rows=failing_lookup())
 
     def test_non_mapping_membership_row_does_not_grant_access(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject=SUBJECT,
-                expected_issuer=ISSUER,
-                membership_rows=[None, "not-a-row"],
-            )
+            resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[None, "not-a-row"])
 
     def test_invalid_role_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject=SUBJECT,
-                expected_issuer=ISSUER,
-                membership_rows=[row(role="superadmin")],
-            )
+            resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[row(role="superadmin")])
 
     def test_invalid_company_id_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject=SUBJECT,
-                expected_issuer=ISSUER,
-                membership_rows=[row(company_id="not-a-uuid")],
-            )
+            resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[row(company_id="not-a-uuid")])
 
     def test_missing_identity_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject="",
-                expected_issuer=ISSUER,
-                membership_rows=[row()],
-            )
+            resolve_tenant_context(issuer=ISSUER, subject="", expected_issuer=ISSUER, membership_rows=[row()])
 
     def test_non_string_identity_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context(
-                issuer=ISSUER,
-                subject=12345,
-                expected_issuer=ISSUER,
-                membership_rows=[row()],
-            )
+            resolve_tenant_context(issuer=ISSUER, subject=12345, expected_issuer=ISSUER, membership_rows=[row()])
 
     def test_direct_context_construction_is_denied(self):
         with self.assertRaises(TenantAccessDenied):
-            TenantContext(
-                company_id=COMPANY_ID,
-                role="owner",
-                issuer=ISSUER,
-                subject=SUBJECT,
-            )
+            TenantContext(company_id=COMPANY_ID, role="owner", issuer=ISSUER, subject=SUBJECT)
 
 
 class RoleGuardTests(unittest.TestCase):
     def setUp(self):
-        self.context = resolve_tenant_context(
-            issuer=ISSUER,
-            subject=SUBJECT,
-            expected_issuer=ISSUER,
-            membership_rows=[row(role="agent")],
-        )
+        self.context = resolve_tenant_context(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_rows=[row(role="agent")])
 
     def test_allowed_role_passes(self):
         require_role(self.context, "agent", "admin")
@@ -191,17 +111,13 @@ class RoleGuardTests(unittest.TestCase):
             require_role({"role": "owner"}, "owner")
 
 
-
 class TrustedLookupAdapterTests(unittest.TestCase):
     def test_exact_identity_is_passed_to_lookup(self):
         calls = []
         def lookup(issuer, subject):
             calls.append((issuer, subject))
             return [row()]
-        context = resolve_tenant_context_with_lookup(
-            issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER,
-            membership_lookup=lookup,
-        )
+        context = resolve_tenant_context_with_lookup(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_lookup=lookup)
         self.assertEqual(calls, [(ISSUER, SUBJECT)])
         self.assertEqual(context.company_id, COMPANY_ID)
 
@@ -209,35 +125,22 @@ class TrustedLookupAdapterTests(unittest.TestCase):
         def lookup(_issuer, _subject):
             raise RuntimeError("synthetic failure")
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context_with_lookup(
-                issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER,
-                membership_lookup=lookup,
-            )
+            resolve_tenant_context_with_lookup(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_lookup=lookup)
 
     def test_invalid_lookup_result_fails_closed(self):
         for invalid in (None, "not rows", {"issuer": ISSUER}):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(TenantAccessDenied):
-                    resolve_tenant_context_with_lookup(
-                        issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER,
-                        membership_lookup=lambda _issuer, _subject: invalid,
-                    )
+                    resolve_tenant_context_with_lookup(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_lookup=lambda _issuer, _subject: invalid)
 
     def test_non_callable_lookup_fails_closed(self):
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context_with_lookup(
-                issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER,
-                membership_lookup=None,
-            )
+            resolve_tenant_context_with_lookup(issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER, membership_lookup=None)
 
     def test_wrong_issuer_rejected_before_lookup(self):
         calls = []
         with self.assertRaises(TenantAccessDenied):
-            resolve_tenant_context_with_lookup(
-                issuer="https://attacker.example", subject=SUBJECT,
-                expected_issuer=ISSUER,
-                membership_lookup=lambda *_args: calls.append(True),
-            )
+            resolve_tenant_context_with_lookup(issuer="https://attacker.example", subject=SUBJECT, expected_issuer=ISSUER, membership_lookup=lambda *_args: calls.append(True))
         self.assertEqual(calls, [])
 
 

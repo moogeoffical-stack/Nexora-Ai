@@ -45,4 +45,9 @@ Use two synthetic companies and two separate test identities:
 - Confirm no secrets, real customer records, or banking data are committed to Git.
 
 ## Current status
-Planning/implementation gate only. No production code or Supabase policy/schema has been changed by this branch.
+- A fail-closed Streamlit OIDC-to-tenant bridge helper exists in `tenant_identity_bridge.py`.
+- Unit coverage exists in `tests/test_tenant_identity_bridge.py` for trusted membership, wrong issuer, unverified/unapproved identity, logged-out user, missing/duplicate/disabled membership, lookup failure, and missing adapter.
+- The bridge is intentionally not wired into `app.py`; no trusted database lookup adapter is available or verified.
+- The detailed adapter and activation contract is documented in `docs/TENANT_IDENTITY_BRIDGE_INTEGRATION.md`.
+- CI passed for the bridge and test commits on the feature branch.
+- No production code path, Supabase policy/schema/grant, secret, or deployment has been changed by this branch. PR #20 remains Draft.

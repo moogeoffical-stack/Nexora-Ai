@@ -384,6 +384,21 @@ class TenantKnowledgeBaseTests(unittest.TestCase):
                 self.owner_a, {"status": "eq.draft"}
             )
 
+    def test_published_filter_rejects_query_injection_and_unknown_filters(self):
+        for filters in (
+            {"document_id": "eq.doc,company_id.eq." + COMPANY_B},
+            {"document_id": "eq." + "x" * 129},
+            {"title": "eq.anything"},
+        ):
+            with self.subTest(filters=filters), self.assertRaises(TenantAccessDenied):
+                tenant_published_knowledge_filter_params(self.owner_a, filters)
+
+    def test_agent_read_rejects_malformed_document_id(self):
+        with self.assertRaises(TenantAccessDenied):
+            tenant_knowledge_document_read_filter_params(
+                self.agent_a, document_id="doc,company_id.eq." + COMPANY_B
+            )
+
 
     def test_settings_lookup_is_always_tenant_scoped(self):
         params_a = tenant_institution_settings_filter_params(self.owner_a)

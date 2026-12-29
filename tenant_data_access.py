@@ -21,6 +21,7 @@ TICKET_INSERT_FIELDS = frozenset({
     "email_status",
 })
 TICKET_STATUS_UPDATE_FIELDS = frozenset({"email_status", "delivery_status"})
+TENANT_LOG_INSERT_FIELDS = frozenset({"company_name", "user_query", "ai_response"})
 
 
 def _trusted_company_id(context: TenantContext) -> str:
@@ -93,6 +94,33 @@ def tenant_insert_payload(
         raise TenantAccessDenied("The tenant ID must come only from the trusted context.")
     if any(key not in TICKET_INSERT_FIELDS for key in payload):
         raise TenantAccessDenied("Ticket insert contains a non-allowlisted field.")
+
+    result = dict(payload)
+    result["company_id"] = company_id
+    return result
+
+
+
+def tenant_log_insert_payload(
+    context: TenantContext,
+    payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Build an allowlisted audit-log insert with trusted tenant ownership.
+
+    The company name remains display metadata only. This helper is groundwork:
+    app.py is not wired to it, and the database must first support company_id
+    through a separately reviewed migration and trusted write path.
+    """
+    if not isinstance(payload, Mapping):
+        raise TenantAccessDenied("Audit-log insert payload must be a mapping.")
+
+    company_id = _trusted_company_id(context)
+    if "company_id" in payload:
+        raise TenantAccessDenied("The tenant ID must come only from the trusted context.")
+    if set(payload) != TENANT_LOG_INSERT_FIELDS:
+        raise TenantAccessDenied("Audit-log insert must contain exactly the allowlisted fields.")
+    if any(not isinstance(value, str) for value in payload.values()):
+        raise TenantAccessDenied("Audit-log fields must be strings.")
 
     result = dict(payload)
     result["company_id"] = company_id

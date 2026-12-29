@@ -14,6 +14,17 @@ Define the security conditions that must be met before Nexora sends a real ticke
 - A tenant destination must be provisioned or changed only through an authenticated owner/admin workflow with an auditable approval trail.
 - Destination secrets must remain server-side. Never put webhook credentials, Gmail tokens, or secret URLs in ticket rows, logs, browser state, prompts, or user-visible errors.
 
+## Tenant-bound secret references
+
+A destination record must not point to an arbitrary secret name. Its
+server-side secret reference must be namespaced under the trusted tenant UUID,
+for example `nexora/tenants/<company_id>/alerts`. The application must derive
+the expected namespace from the resolver-issued `TenantContext.company_id`
+and reject references outside that exact namespace. Never accept a secret
+reference from a ticket, request payload, organization label, or browser
+state. The secret store must separately enforce server-only access; a
+tenant-prefixed name alone is not an authorization boundary.
+
 ## Required dispatch sequence
 
 1. Resolve and validate the caller's identity and exactly one enabled membership.

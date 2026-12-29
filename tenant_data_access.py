@@ -217,6 +217,47 @@ def tenant_published_knowledge_filter_params(
     result["status"] = "eq.published"
     return result
 
+
+def tenant_institution_settings_filter_params(
+    context: TenantContext,
+    filters: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build tenant-only settings lookup filters; settings are one row per company."""
+    return tenant_filter_params(context, filters)
+
+
+def tenant_knowledge_document_read_filter_params(
+    context: TenantContext,
+    *,
+    document_id: str,
+) -> dict[str, Any]:
+    """Agents may read only published documents; owners/admins may inspect drafts."""
+    if context.role in {"owner", "admin"}:
+        return tenant_record_filter_params(
+            context, record_id_field="document_id", record_id=document_id
+        )
+    if context.role == "agent":
+        return tenant_filter_params(
+            context,
+            {
+                "document_id": f"eq.{document_id}",
+                "status": "eq.published",
+            },
+        )
+    raise TenantAccessDenied("This role cannot read Knowledge Base documents.")
+
+
+def tenant_knowledge_document_manage_filter_params(
+    context: TenantContext,
+    *,
+    document_id: str,
+) -> dict[str, Any]:
+    """Only owners/admins may update or delete a document, always within their tenant."""
+    require_role(context, "owner", "admin")
+    return tenant_record_filter_params(
+        context, record_id_field="document_id", record_id=document_id
+    )
+
 def tenant_ticket_status_update_payload(
     context: TenantContext,
     payload: Mapping[str, Any],

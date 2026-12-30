@@ -24,8 +24,8 @@ create table private.company_oidc_memberships (
 );
 
 -- No client-facing access. The server-side service role may read identity
--- links. It must still join public.company_members by user_id and reject
--- zero or multiple active company memberships.
+-- links. It must still join public.company_members by user_id and return
+-- every active company membership for explicit selection when there are many.
 alter table private.company_oidc_memberships enable row level security;
 revoke all on table private.company_oidc_memberships from public, anon, authenticated;
 grant select on table private.company_oidc_memberships to service_role;
@@ -38,8 +38,10 @@ commit;
 -- 3. Join public.company_members cm ON cm.user_id = mapping.user_id.
 -- 4. Return every matching row with issuer, subject, cm.company_id, cm.role,
 --    and mapping.enabled. Do not use a client-supplied company ID or role.
--- 5. The application must reject zero or multiple company_members matches,
---    disabled links, malformed rows, and all lookup errors.
+-- 5. The application must reject zero memberships, duplicate identity links,
+--    disabled links, malformed rows, and all lookup errors. If multiple
+--    company_members rows exist, require an explicit selected company ID and
+--    match it to exactly one returned membership row. Derive role from that row.
 --
 -- BEFORE ANY EXECUTION OR ADAPTER WIRING:
 -- - Verify public.company_members.user_id is UUID and references auth.users(id).

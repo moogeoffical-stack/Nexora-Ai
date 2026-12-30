@@ -82,3 +82,12 @@ If a membership is suspected to be misassigned or compromised:
 ## Current implementation boundary
 
 The current PR contains resolver primitives and synthetic unit tests, but no live membership lookup, owner-provisioning UI, administrative endpoint, or production database integration. The current app ticket/log paths remain unscoped as recorded in the tenant-scope audits. This runbook does not change that status and does not establish multi-tenant readiness.
+
+
+## Live Supabase blocker update — 2026-12-30
+
+SELECT-only metadata inspection of the target project found an `authenticated` INSERT policy on `public.company_members` with both `qual` and `with_check` NULL, while `authenticated` also has table-level INSERT privilege. No trigger was returned. Effective RLS flags, inherited grants, column grants, default privileges, and the complete constraint definitions have not yet been established.
+
+**Provisioning is disabled by design until this is resolved.** Do not onboard tenants or wire the employee membership flow. Ordinary authenticated users must not be able to create arbitrary `user_id` / `company_id` / `role` combinations. Review `docs/security/membership-insert-policy-risk-and-remediation-design.md` before designing any correction. This is a design blocker only; no production SQL or policy/grant change is authorized.
+
+The privilege query also unexpectedly reported no table privileges for `service_role`; do not assume it is a working server-only PostgREST lookup route until effective grants are independently reconciled.

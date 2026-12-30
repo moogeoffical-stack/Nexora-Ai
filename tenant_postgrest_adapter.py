@@ -40,7 +40,14 @@ class TenantPostgrestAdapter:
         self._headers = dict(server_headers)
         self._request = request_fn
 
-    def _get_rows(self, *, table: str, params: Mapping[str, Any], limit: int) -> list[dict[str, Any]]:
+    def _get_rows(
+        self,
+        *,
+        table: str,
+        params: Mapping[str, Any],
+        limit: int,
+        expected_company_id: str,
+    ) -> list[dict[str, Any]]:
         safe_limit = min(max(int(limit), 1), 200)
         response = self._request(
             "GET",
@@ -54,6 +61,10 @@ class TenantPostgrestAdapter:
         rows = response.json()
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             raise TenantAdapterError(f"Tenant-scoped {table} response was malformed.")
+        # Do not rely on the requested PostgREST filter alone. Verify every
+        # returned row before exposing it to the application.
+        if any(row.get("company_id") != expected_company_id for row in rows):
+            raise TenantAdapterError(f"Tenant-scoped {table} returned a row outside the active tenant.")
         return rows
 
     def list_tickets(self, context: TenantContext, limit: int = 100) -> list[dict[str, Any]]:
@@ -62,7 +73,10 @@ class TenantPostgrestAdapter:
             "select": "ticket_id,company_id,created_at,organization_name,priority,customer_issue,delivery_status,email_status",
             "order": "created_at.desc",
         })
-        return self._get_rows(table="nexora_tickets", params=params, limit=limit)
+        return self._get_rows(
+            table="nexora_tickets", params=params, limit=limit,
+            expected_company_id=context.company_id,
+        )
 
     def list_audit_logs(self, context: TenantContext, limit: int = 100) -> list[dict[str, Any]]:
         params = tenant_audit_log_list_filter_params(context)
@@ -70,7 +84,10 @@ class TenantPostgrestAdapter:
             "select": "id,company_id,company_name,user_query,ai_response,created_at",
             "order": "created_at.desc",
         })
-        return self._get_rows(table="nexora_logs", params=params, limit=limit)
+        return self._get_rows(
+            table="nexora_logs", params=params, limit=limit,
+            expected_company_id=context.company_id,
+        )
 
     def update_ticket_delivery(
         self,

@@ -64,3 +64,14 @@ The following branch-only reviews were completed after the matrix's initial draf
 Do not wire the adapters into `app.py` yet. The safe next step is to obtain redacted, read-only metadata evidence from the authorized Supabase project administrator, then approve a server-only identity lookup and tenant ownership model. No schema or production changes are implied by this matrix.
 
 The branch remains a Draft PR. Documentation reviews and synthetic tests must not be represented as staging isolation proof, independent security audit, or multi-tenant production readiness.
+
+
+## Live Supabase membership inspection update — 2026-12-30
+
+The project administrator shared results from SELECT-only metadata queries against the target Supabase project. The detailed redacted record is in `docs/security/supabase-live-membership-metadata-observations-2026-12-30.md`.
+
+**New critical blocker:** `public.company_members` has an `members_insert` policy for `authenticated` with NULL `qual` and NULL `with_check`, while the privilege query reports `authenticated` has table-level INSERT. If RLS is enabled, this INSERT policy does not constrain the inserted membership pair; if RLS is disabled, RLS is not protecting the table. Effective RLS flags still need verification. No tenant onboarding or live membership flow may proceed until this is independently reviewed and a restrictive, approved provisioning path is implemented.
+
+Additional observations: `user_id` had no foreign key returned; `company_id` had a foreign key; helper-function EXECUTE was granted to `authenticated` and `postgres` with no PUBLIC grant row; the privilege query unexpectedly showed no table privileges for `service_role`; no triggers were returned. The constraints query's five result rows were not shared in detail, so no uniqueness/primary-key claims are made.
+
+Only SELECT-only metadata queries were executed. No production data, schema, RLS, grants, secrets, or deployment were changed. This evidence strengthens the no-go decision; it does not establish multi-tenant readiness.

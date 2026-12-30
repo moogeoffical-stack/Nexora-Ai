@@ -1,4 +1,4 @@
-""""Tenant-scoped PostgREST payload and filter builders.
+"""Tenant-scoped PostgREST payload and filter builders.
 
 These helpers are groundwork only and are not yet wired into app.py. They
 ensure future server-side data operations carry the resolver-issued company

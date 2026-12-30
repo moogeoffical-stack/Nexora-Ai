@@ -19,12 +19,7 @@ class TenantAccessDenied(PermissionError):
 
 @dataclass(frozen=True, slots=True, init=False)
 class TenantContext:
-    """Immutable context that can only be created by the resolver.
-
-    The seal prevents ordinary callers from constructing an authorization
-    context directly. This is an in-process guard, not a substitute for
-    validating OIDC and loading membership rows through a trusted DB path.
-    """
+    """Immutable context that can only be created by the resolver."""
 
     company_id: str
     role: str
@@ -32,15 +27,8 @@ class TenantContext:
     subject: str
     _seal: object = field(repr=False, compare=False)
 
-    def __init__(
-        self,
-        *,
-        company_id: str,
-        role: str,
-        issuer: str,
-        subject: str,
-        _seal: object = None,
-    ) -> None:
+    def __init__(self, *, company_id: str, role: str, issuer: str,
+                 subject: str, _seal: object = None) -> None:
         if _seal is not _CONTEXT_SEAL:
             raise TenantAccessDenied(
                 "Tenant contexts must be created by the trusted resolver."
@@ -69,12 +57,14 @@ def resolve_tenant_context(
     subject: Any,
     expected_issuer: Any,
     membership_rows: Iterable[Mapping[str, Any]],
+    selected_company_id: Any = None,
 ) -> TenantContext:
-    """Resolve exactly one enabled membership for a verified OIDC identity.
+    """Resolve one enabled membership, validating any selected company.
 
-    The caller MUST obtain membership_rows through a server-only trusted
-    database path after validating the OIDC token. This function does not
-    validate tokens, query the database, or accept a tenant ID from a user.
+    A user may have memberships in several companies. If more than one enabled
+    membership exists, the caller must supply a selected company ID. That ID
+    is only a selector: access is granted only if the trusted lookup returned
+    a matching membership for this exact issuer and subject.
     """
     actual_issuer = _required_identity_string(issuer)
     actual_subject = _required_identity_string(subject)
@@ -90,19 +80,32 @@ def resolve_tenant_context(
         for row in membership_rows:
             if not isinstance(row, Mapping):
                 raise TypeError("Membership lookup returned a malformed row.")
-            if (
-                row.get("issuer") == trusted_issuer
-                and row.get("subject") == actual_subject
-            ):
+            if row.get("issuer") == trusted_issuer and row.get("subject") == actual_subject:
                 matches.append(row)
     except Exception as exc:
-        # A failed or malformed trusted lookup must never produce partial access.
         raise TenantAccessDenied("Membership lookup failed or is invalid.") from exc
 
-    if len(matches) != 1:
-        raise TenantAccessDenied("No unique tenant membership exists.")
+    if not matches:
+        raise TenantAccessDenied("No tenant membership exists.")
 
-    row = matches[0]
+    if selected_company_id is None:
+        if len(matches) != 1:
+            raise TenantAccessDenied("A company selection is required.")
+        selected = matches
+    else:
+        requested_company_id = _non_empty_string(selected_company_id)
+        try:
+            requested_company_id = str(UUID(requested_company_id))
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise TenantAccessDenied("The selected company ID is invalid.") from exc
+        selected = [
+            row for row in matches
+            if _non_empty_string(row.get("company_id")) == requested_company_id
+        ]
+        if len(selected) != 1:
+            raise TenantAccessDenied("The selected company is not an enabled unique membership.")
+
+    row = selected[0]
     if row.get("enabled") is not True:
         raise TenantAccessDenied("Tenant membership is disabled.")
 
@@ -117,11 +120,8 @@ def resolve_tenant_context(
         raise TenantAccessDenied("Tenant membership has an invalid company ID.") from exc
 
     return TenantContext(
-        company_id=company_id,
-        role=role,
-        issuer=trusted_issuer,
-        subject=actual_subject,
-        _seal=_CONTEXT_SEAL,
+        company_id=company_id, role=role, issuer=trusted_issuer,
+        subject=actual_subject, _seal=_CONTEXT_SEAL,
     )
 
 
@@ -129,7 +129,6 @@ def require_role(context: TenantContext, *allowed_roles: str) -> None:
     """Raise unless the resolver-created context has an allowed role."""
     if not isinstance(context, TenantContext):
         raise TenantAccessDenied("A trusted tenant context is required.")
-
     try:
         normalized = {str(role).strip().casefold() for role in allowed_roles}
         if context._seal is not _CONTEXT_SEAL:
@@ -137,13 +136,10 @@ def require_role(context: TenantContext, *allowed_roles: str) -> None:
         context_company_id = str(UUID(context.company_id))
     except (ValueError, AttributeError, TypeError, TenantAccessDenied) as exc:
         raise TenantAccessDenied("Tenant context is invalid.") from exc
-
     if (
-        not context.issuer
-        or not context.subject
+        not context.issuer or not context.subject
         or context.role not in ALLOWED_ROLES
-        or not normalized
-        or context.role not in normalized
+        or not normalized or context.role not in normalized
         or not context_company_id
     ):
         raise TenantAccessDenied("This role or tenant context is not permitted.")
@@ -155,13 +151,9 @@ def resolve_tenant_context_with_lookup(
     subject: Any,
     expected_issuer: Any,
     membership_lookup: Callable[[str, str], Iterable[Mapping[str, Any]]],
+    selected_company_id: Any = None,
 ) -> TenantContext:
-    """Resolve via an injected trusted server-side lookup; fail closed on errors.
-
-    The caller must validate the authenticated OIDC identity before calling.
-    membership_lookup must be a server-only DB function, never a browser or
-    session-state callback. This adapter does not create a DB connection.
-    """
+    """Resolve via an injected trusted lookup; fail closed on errors."""
     actual_issuer = _required_identity_string(issuer)
     actual_subject = _required_identity_string(subject)
     trusted_issuer = _required_identity_string(expected_issuer)
@@ -179,8 +171,7 @@ def resolve_tenant_context_with_lookup(
     except Exception as exc:
         raise TenantAccessDenied("Membership lookup failed or is invalid.") from exc
     return resolve_tenant_context(
-        issuer=actual_issuer,
-        subject=actual_subject,
-        expected_issuer=trusted_issuer,
-        membership_rows=iterator,
+        issuer=actual_issuer, subject=actual_subject,
+        expected_issuer=trusted_issuer, membership_rows=iterator,
+        selected_company_id=selected_company_id,
     )

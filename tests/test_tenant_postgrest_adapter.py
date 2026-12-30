@@ -52,8 +52,8 @@ class TenantPostgrestAdapterTests(unittest.TestCase):
         self.adapter = TenantPostgrestAdapter(
             supabase_url="https://synthetic-project.supabase.co",
             server_headers={
-                "apikey": "synthetic-server-key",
-                "Authorization": "Bearer synthetic-server-token",
+                "apikey": "eyJsynthetic.payload.signature",
+                "Authorization": "Bearer eyJsynthetic.payload.signature",
             },
             request_fn=self.transport,
         )
@@ -246,6 +246,46 @@ class TenantPostgrestAdapterTests(unittest.TestCase):
         self.transport.response = FakeResponse({"unexpected": "object"})
         with self.assertRaises(TenantAdapterError):
             self.adapter.list_audit_logs(self.tenant_a)
+
+    def test_adapter_accepts_new_secret_key_in_apikey_only_mode(self):
+        adapter = TenantPostgrestAdapter(
+            supabase_url="https://synthetic-project.supabase.co",
+            server_headers={"apikey": "sb_secret_synthetic"},
+            request_fn=self.transport,
+        )
+        self.assertIsInstance(adapter, TenantPostgrestAdapter)
+        self.assertEqual(adapter._headers, {"apikey": "sb_secret_synthetic"})
+
+    def test_adapter_rejects_secret_key_mixed_with_bearer_header(self):
+        with self.assertRaises(TenantAdapterError):
+            TenantPostgrestAdapter(
+                supabase_url="https://synthetic-project.supabase.co",
+                server_headers={
+                    "apikey": "sb_secret_synthetic",
+                    "Authorization": "Bearer unrelated-token",
+                },
+                request_fn=self.transport,
+            )
+
+    def test_adapter_rejects_legacy_jwt_with_mismatched_bearer_header(self):
+        with self.assertRaises(TenantAdapterError):
+            TenantPostgrestAdapter(
+                supabase_url="https://synthetic-project.supabase.co",
+                server_headers={
+                    "apikey": "eyJsynthetic.payload.signature",
+                    "Authorization": "Bearer different.payload.signature",
+                },
+                request_fn=self.transport,
+            )
+
+    def test_adapter_rejects_unknown_or_client_key_formats(self):
+        for key in ("synthetic-server-key", "sb_publishable_synthetic", "anon"):
+            with self.subTest(key=key), self.assertRaises(TenantAdapterError):
+                TenantPostgrestAdapter(
+                    supabase_url="https://synthetic-project.supabase.co",
+                    server_headers={"apikey": key},
+                    request_fn=self.transport,
+                )
 
     def test_adapter_rejects_missing_server_credentials_or_http_transport(self):
         with self.assertRaises(TenantAdapterError):

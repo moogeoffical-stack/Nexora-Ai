@@ -86,3 +86,25 @@ No multi-tenant-safe analytics aggregation or tenant context binding is currentl
 - Do not claim multi-tenant readiness or onboard another institution based on this audit.
 - No SQL, Supabase schema/grant/RLS/policy/secret change, deployment, production data change, or `main` change was performed.
 - Keep PR #20 Draft and unmerged.
+
+
+## Exact session-key inventory rechecked (2026-12-30)
+
+A second source pass over the branch's 2,297-line `app.py` identified the following explicit session-state keys (dynamic access through `st.session_state[key]` is not enumerable from this static scan):
+
+- Organization/configuration: `company_name`, `company_context`, `knowledge_base`.
+- Conversation and UI: `messages`, `answer_feedback`, `active_model`, `show_workspace`, `scroll_to_latest`.
+- Local records and counters: `local_logs`, `support_tickets`, `security_events`, `ebay_searches_count`, `ticket_attempted`.
+- Integration/cache/status: `ebay_token_cache`, `gemini_client`, `supabase_write_verified`, `last_supabase_error`, `last_support_error`, `database_test_result`, `gmail_test_result`, `webhook_test_result`.
+- Security and error state: `security_self_test_result`, `last_app_error`.
+- Multilingual ticket feedback: `multilingual_ticket_language`, `multilingual_ticket_success_label`, `multilingual_ticket_failure_message`.
+
+The source also uses mapping-style access for at least `scroll_to_latest`; the inventory above is the union of explicit attribute and literal-key references, not proof that no dynamically named keys exist.
+
+### Reset coverage conclusion
+
+The current Reset Session handler still clears only `answer_feedback` and `messages`. It leaves the other listed session values untouched. No dedicated tenant-switch, logout, identity-change, or membership-revocation cleanup helper was found in the reviewed branch.
+
+This does **not** justify wiring a broad cleanup into the existing Reset Session button: that button has a narrower user-facing meaning today. A future security boundary must be a separate, tested operation that runs only after trusted identity and membership resolution, clears tenant-owned state before any new tenant data is rendered, and then repopulates display/configuration from the newly verified membership. It must not clear or replace authentication state in an ad hoc way.
+
+No runtime behavior was changed by this audit. No Supabase, SQL, secrets, production, deployment, or `main` changes were made.

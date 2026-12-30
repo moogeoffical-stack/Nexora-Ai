@@ -48,3 +48,19 @@ For demonstrations, use synthetic data and clearly label sandbox or test integra
 ## Change control
 
 This document is branch-only guidance. It does not authorize SQL execution, schema/grant/RLS changes, secret changes, deployment, production traffic changes, or PR merge. Keep PR #20 Draft until the release gates are met and the owner separately approves the next stage.
+
+
+## Additional review evidence — 2026-12-30
+
+The following branch-only reviews were completed after the matrix's initial draft:
+
+- `docs/security/oidc-tenant-resolver-review.md`: reviewed the OIDC bridge, resolver, and synthetic tests. Claim validation and fail-closed membership-selection logic have broad unit coverage, but no concrete Supabase identity-link lookup adapter is implemented or wired.
+- `docs/security/tenant-data-and-notification-review.md`: reviewed tenant data builders, mocked PostgREST adapter, and notification dispatch contract. These are isolated helpers; they do not establish database-enforced isolation or live notification routing.
+- `docs/security/streamlit-session-state-audit.md` and `docs/security/live-app-tenant-path-audit.md`: live app paths still include unscoped ticket/audit-log operations, and Settings/Knowledge Base remain session-local rather than persistent tenant-owned records.
+- `docs/security/supabase-membership-lookup-preflight.md`: the previously shared dashboard view showed the `private` schema unexposed and no functions exposed. Actual types, foreign keys, effective grants/default privileges, and a usable server-only lookup transport remain unverified.
+
+### Current implementation decision
+
+Do not wire the adapters into `app.py` yet. The safe next step is to obtain redacted, read-only metadata evidence from the authorized Supabase project administrator, then approve a server-only identity lookup and tenant ownership model. No schema or production changes are implied by this matrix.
+
+The branch remains a Draft PR. Documentation reviews and synthetic tests must not be represented as staging isolation proof, independent security audit, or multi-tenant production readiness.

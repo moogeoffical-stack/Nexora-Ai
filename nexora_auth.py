@@ -3,6 +3,21 @@
 from collections.abc import Iterable
 
 
+def is_trusted_oidc_issuer(issuer: object, expected_issuer: object) -> bool:
+    """Require the authenticated OIDC issuer to exactly match server config.
+
+    This is a pure validation primitive. The caller must obtain issuer from
+    the validated server-side identity session, never from client input.
+    """
+    return bool(
+        isinstance(issuer, str)
+        and issuer
+        and isinstance(expected_issuer, str)
+        and expected_issuer
+        and issuer == expected_issuer
+    )
+
+
 def normalize_allowed_emails(values: object) -> set[str]:
     """Return a normalized email allowlist from a list/tuple or comma-separated string."""
     if isinstance(values, str):
@@ -25,10 +40,26 @@ def is_allowed_identity(
     subject: object,
     allowed_emails: object,
 ) -> bool:
-    """Require a verified OIDC identity and an explicit email allowlist match."""
-    normalized_email = str(email or "").strip().casefold()
-    verified = email_verified is True or str(email_verified).strip().casefold() == "true"
-    stable_subject = str(subject or "").strip()
+    """Require a verified OIDC identity and an explicit email allowlist match.
+
+    OIDC subject is an opaque identifier: accept only a non-empty string
+    exactly as supplied by the authenticated identity provider. Do not coerce
+    arbitrary objects to strings or trim/normalize the subject.
+    """
+    normalized_email = (
+        email.strip().casefold()
+        if isinstance(email, str)
+        else ""
+    )
+    verified = email_verified is True or (
+        isinstance(email_verified, str)
+        and email_verified.strip().casefold() == "true"
+    )
+    stable_subject = (
+        subject
+        if isinstance(subject, str) and subject and subject == subject.strip()
+        else ""
+    )
     return bool(
         normalized_email
         and verified
@@ -92,6 +123,22 @@ def require_nexora_access(st) -> None:
                     "Google sign-in is not configured correctly. Check the "
                     "server-side [auth] settings and Google redirect URI."
                 )
+        st.stop()
+
+    # When configured, pin the authenticated server-side OIDC issuer.
+    # Leaving expected_issuer unset preserves the existing single-account
+    # allowlist mode; tenant membership resolution must not be enabled until
+    # this issuer pin and the server-only membership lookup are configured.
+    if "expected_issuer" in auth_config and not is_trusted_oidc_issuer(
+        getattr(user, "iss", None),
+        auth_config.get("expected_issuer"),
+    ):
+        st.error(
+            "Access denied. The authenticated identity provider is not trusted "
+            "by this Nexora deployment."
+        )
+        if callable(logout) and st.button("Sign out"):
+            logout()
         st.stop()
 
     if not is_allowed_identity(

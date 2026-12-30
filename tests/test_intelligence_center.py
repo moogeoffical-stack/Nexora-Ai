@@ -86,3 +86,20 @@ class ManualRiskSignalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_account_closing_clicking_link_and_entering_data_is_high(self):
+        hits, level, reasons = detect_manual_risk_signals(
+            "Account closing if not clicking link and entering my data."
+        )
+        self.assertEqual(level, "HIGH")
+        self.assertIn("Impersonation / phishing", hits)
+        self.assertTrue(reasons)
+
+    def test_account_closure_link_data_pressure_without_credentials_is_high(self):
+        hits, level, reasons = detect_manual_risk_signals(
+            "My bank account is closing. Click this link and enter your personal information."
+        )
+        self.assertEqual(level, "HIGH")
+        self.assertIn("Impersonation / phishing", hits)
+        self.assertTrue(reasons)

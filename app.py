@@ -631,6 +631,26 @@ def mask_sensitive_data(text: str) -> str:
         text,
         flags=re.IGNORECASE,
     )
+    # Mask phone numbers when customers identify them as contact details.
+    # Requiring a label avoids hiding ordinary dates, ticket IDs, and amounts.
+    text = re.sub(
+        r"(?i)\b(phone|mobile|telephone|tel|whatsapp|number|lambarka telefoonka|telefoonka)\s*[:=]?\s*"
+        r"(\+?\d[\d\s().-]{6,}\d)",
+        r"\1 [REDACTED-PHONE]",
+        text,
+    )
+    # Mask account identifiers only when explicitly labelled as account details.
+    text = re.sub(
+        r"(?i)\b(account(?:\s*(?:number|no\.?|#))?|acct\.?|account number|lambarka akoonka)\s*[:=#-]?\s*"
+        r"(\d[\d\s-]{4,22}\d)",
+        r"\1 [REDACTED-ACCOUNT]",
+        text,
+    )
+    text = re.sub(
+        r"(رقم\s*الحساب)\s*[:=#-]?\s*(\d[\d\s-]{4,22}\d)",
+        r"\1 [REDACTED-ACCOUNT]",
+        text,
+    )
     text = re.sub(
         r"(?i)\b(Bearer)\s+[A-Za-z0-9._~+/=-]+",
         r"\1 [REDACTED-TOKEN]",
@@ -669,6 +689,24 @@ def run_local_security_checks() -> list[tuple[str, bool, str]]:
     checks.append(("Card-number masking", "[REDACTED-CARD-NUMBER]" in masked_card, "Card-like number is hidden in logs."))
     masked_secret = mask_sensitive_data("api_key=demo-secret-value")
     checks.append(("Credential masking", "[REDACTED-CREDENTIAL]" in masked_secret, "Credential assignment is hidden in logs."))
+    masked_phone = mask_sensitive_data("Call phone: +252 63 123 4567")
+    checks.append((
+        "Labelled phone masking",
+        "[REDACTED-PHONE]" in masked_phone and "123 4567" not in masked_phone,
+        "Explicitly labelled phone numbers are hidden before logging.",
+    ))
+    masked_account = mask_sensitive_data("Account number: 123456789012")
+    checks.append((
+        "Labelled account masking",
+        "[REDACTED-ACCOUNT]" in masked_account and "123456789012" not in masked_account,
+        "Explicitly labelled account identifiers are hidden before logging.",
+    ))
+    masked_arabic_account = mask_sensitive_data("رقم الحساب: 123456789012")
+    checks.append((
+        "Arabic account masking",
+        "[REDACTED-ACCOUNT]" in masked_arabic_account and "123456789012" not in masked_arabic_account,
+        "Arabic account identifiers are hidden before logging.",
+    ))
     masked_bearer = mask_sensitive_data("Authorization: Bearer demo.token.value")
     checks.append(("Bearer-token masking", "[REDACTED-TOKEN]" in masked_bearer, "Bearer token is hidden in logs."))
     masked_spoken_credential = mask_sensitive_data("My password is DemoPass123 and PIN: 1234")

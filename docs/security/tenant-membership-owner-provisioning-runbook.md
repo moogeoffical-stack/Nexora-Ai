@@ -12,7 +12,7 @@ Define how a company owner or Nexora administrator may request, approve, disable
 - Never authorize by email address, email domain, display name, organization label, browser input, URL parameter, chat message, or Streamlit session state.
 - Never accept `issuer`, `subject`, `company_id`, `role`, or `enabled` from the user being onboarded.
 - No self-enrollment and no automatic tenant creation from first login.
-- Require exactly one enabled membership. Missing, duplicate, disabled, malformed, or ambiguous membership denies access.
+- Require exactly one enabled OIDC-to-Supabase-Auth identity link. A linked user may have multiple company memberships; each selected company must match exactly one enabled `company_members` row. Missing, duplicate, disabled, malformed, or ambiguous per-company membership denies access.
 - Provisioning and changes must be auditable without storing ID tokens, access tokens, passwords, or unnecessary personal data.
 - Preserve current anonymous ticket INSERT-only permissions. Do not grant client-side membership reads or ticket/log reads/updates.
 - A service-role credential remains server-side and does not remove the need for tenant filters on every operation.
@@ -23,7 +23,7 @@ The following gates must be completed and separately approved:
 
 1. Pin and verify the deployed Streamlit authentication version and authenticated OIDC issuer/subject claim shape without logging tokens.
 2. Confirm the actual Supabase membership storage and server-only lookup mechanism, including exposed schemas, effective grants, and default privileges.
-3. Review the membership schema, unique constraint on issuer+subject, company foreign key, role constraints, and disable/revoke semantics.
+3. Review the identity-link schema and unique constraint on issuer+subject, its `user_id` foreign key, the `company_members` company/role constraints, and disable/revoke semantics.
 4. Implement the identity bridge and prove unknown, disabled, duplicate, wrong-issuer, malformed, and lookup-error cases fail closed.
 5. Implement tenant-scoped ownership for tickets, logs, settings, knowledge bases, notifications, exports, and background jobs.
 6. Pass two-tenant integration tests, known-record-ID negative tests, existing regression tests, and staged concurrency/load tests.

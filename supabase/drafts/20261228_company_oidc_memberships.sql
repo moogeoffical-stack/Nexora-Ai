@@ -1,7 +1,7 @@
--- DRAFT ONLY — do not run in production without a separate review and approval.
--- Purpose: map an exact, already-validated OIDC issuer+subject to one company role.
--- This file is a proposal, not an applied migration. It deliberately does not
--- alter existing ticket/log tables, RLS policies, or company_members.
+-- DRAFT ONLY — do not run in production without separate review and approval.
+-- Purpose: map an exact, already-validated OIDC issuer+subject to a Supabase
+-- Auth user UUID. Company and role remain authoritative in public.company_members.
+-- This is proposal material only; no production schema or policy is changed.
 
 begin;
 
@@ -15,8 +15,7 @@ create table private.company_oidc_memberships (
     id uuid primary key default gen_random_uuid(),
     issuer text not null check (length(btrim(issuer)) > 0),
     subject text not null check (length(btrim(subject)) > 0),
-    company_id uuid not null references public.companies(id) on delete restrict,
-    role text not null check (role in ('owner', 'admin', 'agent')),
+    user_id uuid not null references auth.users(id) on delete restrict,
     enabled boolean not null default true,
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
@@ -24,20 +23,31 @@ create table private.company_oidc_memberships (
         unique (issuer, subject)
 );
 
--- No client-facing access. The server-side service role may read mappings;
--- it must still validate the OIDC identity and fail closed in application code.
+-- No client-facing access. The server-side service role may read identity
+-- links. It must still join public.company_members by user_id and reject
+-- zero or multiple active company memberships.
 alter table private.company_oidc_memberships enable row level security;
 revoke all on table private.company_oidc_memberships from public, anon, authenticated;
 grant select on table private.company_oidc_memberships to service_role;
 
 commit;
 
--- Operational requirements before any application wiring:
--- 1. Provision rows only through a separately controlled owner/bootstrap process.
--- 2. Never accept issuer, subject, company_id, role, or enabled from browser input.
--- 3. Use the exact issuer from a validated Google OIDC token; do not infer it.
--- 4. Confirm private schema access method in the target Supabase project. If
---    PostgREST cannot query this private schema, build and review a server-only
---    database function/connection path before app integration.
--- 5. Add tests for duplicate, missing, disabled, unknown, and cross-company users.
--- 6. This table alone does NOT provide ticket/log tenant isolation.
+-- REQUIRED LOOKUP SEMANTICS (design only; no RPC is created here):
+-- 1. Match the exact validated issuer + subject in this private table.
+-- 2. Require enabled = true.
+-- 3. Join public.company_members cm ON cm.user_id = mapping.user_id.
+-- 4. Return every matching row with issuer, subject, cm.company_id, cm.role,
+--    and mapping.enabled. Do not use a client-supplied company ID or role.
+-- 5. The application must reject zero or multiple company_members matches,
+--    disabled links, malformed rows, and all lookup errors.
+--
+-- BEFORE ANY EXECUTION OR ADAPTER WIRING:
+-- - Verify public.company_members.user_id is UUID and references auth.users(id).
+-- - Verify exact company_id and role column names/types and membership semantics.
+-- - Verify auth.users(id) FK behavior, schema/table grants, default privileges,
+--   RLS, and the server-only access route in the target Supabase project.
+-- - Provision user_id only after independently verifying the OIDC identity is
+--   linked to that Supabase Auth user. Never infer the link from email equality.
+-- - Keep private unexposed; do not grant anon/authenticated access.
+-- - Preserve existing ticket anon INSERT-only permissions; do not change them.
+-- - This mapping alone does NOT provide ticket/log tenant isolation.

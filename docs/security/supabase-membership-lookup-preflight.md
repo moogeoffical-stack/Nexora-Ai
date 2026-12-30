@@ -55,3 +55,19 @@ Do not expose the `private` schema, enable broad table/function exposure, or add
 ## Updated decision
 
 The dashboard observation supports keeping the membership table in the unexposed `private` schema, but it does not establish a safe lookup mechanism. Continue to block SQL execution and adapter wiring until effective grants/default privileges and a reviewed server-only access route are verified by an authorized administrator. Prefer a narrowly granted server-only mechanism; do not expose `private` or enable broad table exposure to make the lookup work.
+
+
+## Live project metadata inspection — 2026-12-30
+
+The project administrator subsequently ran SELECT-only metadata queries in the target Supabase project and shared redacted results. See `docs/security/supabase-live-membership-metadata-observations-2026-12-30.md` for the detailed evidence.
+
+Key findings:
+- `company_members` has UUID columns `id`, `company_id`, and `user_id`, plus text `role` and timestamptz `created_at`.
+- A foreign key was observed for `company_id`; no foreign key was returned for `user_id`.
+- Four policies were observed. Critically, `members_insert` is assigned to `authenticated` and both its `qual` and `with_check` are NULL. The privilege query also reported table-level INSERT for `authenticated`. This is a high-priority membership-escalation risk if RLS is active; if RLS is not active, the policy catalog provides no protection either. Do not onboard tenants or wire membership resolution until effective RLS state and a restrictive provisioning design are reviewed.
+- The two private helper functions are SECURITY DEFINER with empty search paths; EXECUTE was observed for `authenticated` and `postgres`, with no PUBLIC grant row.
+- `anon` had no table privileges in the query output. `service_role` also unexpectedly showed no table privileges; reconcile this before selecting a server-only lookup transport.
+- No triggers were returned for `company_members`. The constraints query returned five rows, but the shared output did not show their definitions.
+- These SELECT-only inspections did not change production data, schema, grants, policies, or secrets.
+
+**Updated decision:** The live membership metadata introduces an additional no-go condition: do not activate tenant membership until the INSERT policy and effective RLS/grants have been independently reviewed and corrected through a separately approved change. Do not use broad grants, expose `private`, or infer identity from email as a workaround.

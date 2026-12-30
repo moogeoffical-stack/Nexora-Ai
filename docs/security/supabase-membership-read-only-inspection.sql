@@ -85,15 +85,14 @@ where (table_schema = 'public' and table_name in ('company_members', 'companies'
    or (table_schema = 'auth' and table_name = 'users')
 order by table_schema, table_name, grantee, privilege_type;
 
--- 6) Schema usage/create privileges for the private schema and approved public/auth schemas.
+-- 6) Effective schema USAGE/CREATE checks for the current SQL Editor role.
+-- has_schema_privilege avoids relying on a non-standard information_schema view.
 select
   schema_name,
-  grantee,
-  privilege_type,
-  is_grantable
-from information_schema.schema_privileges
-where schema_name in ('private', 'public', 'auth')
-order by schema_name, grantee, privilege_type;
+  has_schema_privilege(current_user, schema_name, 'USAGE') as current_role_has_usage,
+  has_schema_privilege(current_user, schema_name, 'CREATE') as current_role_has_create
+from (values ('private'), ('public'), ('auth')) as schemas(schema_name)
+order by schema_name;
 
 -- Interpretation notes:
 -- * A visible column name does not prove a foreign key; use result set 2.
@@ -101,5 +100,6 @@ order by schema_name, grantee, privilege_type;
 --   Confirm allowed role values and any enabled/disabled column from result set 1 and constraints.
 -- * Information-schema privilege views can be filtered by the SQL Editor role. They are not
 --   a complete substitute for a reviewed effective-privilege audit.
+-- * The schema privilege check reports only the current SQL Editor role, not anon/authenticated/service_role.
 -- * Do not expose the private schema through the Data API as a shortcut.
 -- * Do not run any migration or change grants/RLS based only on these results.

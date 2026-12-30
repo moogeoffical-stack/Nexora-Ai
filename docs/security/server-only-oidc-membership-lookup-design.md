@@ -4,7 +4,7 @@
 
 ## Goal
 
-Resolve one already-authenticated Google OIDC identity to exactly one existing Supabase Auth user, then resolve that Auth user to exactly one company membership in `public.company_members`. The browser must never choose its own user ID, company, role, issuer, subject, or enabled state.
+Resolve one already-authenticated Google OIDC identity to exactly one existing Supabase Auth user, then retrieve all company memberships for that Auth user from `public.company_members`. A single membership may be selected automatically; multiple memberships require an explicit company selection that is revalidated against the trusted rows. The browser must never choose its own user ID, company, role, issuer, subject, or enabled state.
 
 ## Authoritative identity relationship
 

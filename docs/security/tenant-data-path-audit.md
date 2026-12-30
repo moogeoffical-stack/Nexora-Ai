@@ -62,3 +62,17 @@ The transcript export is currently session-local, but that fact alone does not e
 ## Implementation gate reaffirmed
 
 The current application still has no trusted tenant context in its main request flow. Do not add a guessed `company_id`, derive ownership from organization display text, or activate a permissive default tenant. The next implementation step remains blocked on a verified server-side identity-to-membership lookup and a reviewed database ownership/access design. Until those exist, global cloud ticket and audit-log views must not be represented as tenant-isolated.
+
+
+## Institution settings and Knowledge Base review (2026-12-30)
+
+The current Settings tab writes the organization display name, AI policy text, and uploaded/edited Knowledge Base content to the current Streamlit `session_state` only. The UI explicitly reports that the profile is saved for the session. The current branch does not persist these settings or documents to a tenant-owned Supabase table. This avoids claiming that a shared database-backed institution profile already exists, but it also means settings and approved Knowledge Base content are not durable across sessions and are not a completed multi-tenant feature.
+
+The branch contains tenant-scoped settings and Knowledge Base filter/payload builders in `tenant_data_access.py`, including owner/admin write restrictions and published-document filtering for agents. These are contract helpers only: no settings/KB database adapter or app integration is present. Before enabling persistent settings or KB for multiple companies, add reviewed ownership columns/constraints and server-side tenant predicates to every read, insert, update, and delete path; ensure draft documents are not exposed to agents; and test cross-tenant access against a staging database.
+
+## Current implementation boundary
+
+- Ticket and audit-log cloud operations in `app.py` remain globally queried or unscoped as described above.
+- Settings and KB currently remain session-local rather than persistent tenant records.
+- Tenant helper tests use synthetic in-memory rows and do not verify Supabase policies, PostgREST grants, or database isolation.
+- The latest GitHub Actions check for commit `f4e19f1e36a140217b1f572bbf22f51860ef8db3` completed successfully. That validates the repository's configured CI checks only; it does not validate live database or tenant isolation.

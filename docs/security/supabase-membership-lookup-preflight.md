@@ -5,7 +5,9 @@
 ## What was checked
 
 - The PR branch contains `supabase/drafts/20261228_company_oidc_memberships.sql`.
-- The draft creates `private.company_oidc_memberships` and declares a foreign key to `public.companies(id)`.
+- **Correction to the earlier wording in this note:** the current draft creates `private.company_oidc_memberships` and its `user_id` foreign key references `auth.users(id)`. It does **not** declare a foreign key to `public.companies(id)`.
+- The draft's lookup design joins `private.company_oidc_memberships.user_id` to `public.company_members.user_id`; the actual column types, foreign-key constraints, and membership semantics in the live project still require verification.
+- The user-shared Supabase Table Editor view previously showed that `public.company_members` exists with columns `id`, `company_id`, `user_id`, and `role`. That observation does not establish the columns' data types, constraints, effective grants, or RLS behavior.
 - The repository does not contain `supabase/config.toml` at the expected path on the PR branch (GitHub returned not found).
 - A repository code search on the default branch did not locate a `create table public.companies` declaration. This is not proof that the table is absent; it may be managed outside this repository or defined under a different migration/path.
 - No repository evidence establishes which schemas are exposed through the target Supabase Data API, the effective grants/default privileges, or whether the proposed server-only lookup route is callable.
@@ -16,11 +18,12 @@ Do **not** execute the draft SQL and do **not** wire the application to the prop
 
 Before choosing an adapter, an authorized project administrator must verify, without exposing credentials:
 
-1. Whether `public.companies` exists and whether `id` is a UUID primary/unique key suitable for the foreign key.
-2. The actual Data API exposed-schema configuration and whether a dedicated RPC schema is already configured.
-3. Effective schema/table/function privileges for `service_role`, `anon`, and `authenticated`, including default privileges.
-4. Whether the private membership table can remain inaccessible to client roles and be queried only by a reviewed server-side mechanism.
-5. The ownership/provisioning process for membership rows, including disable, revoke, transfer, and recovery.
+1. Whether `auth.users(id)` and `public.company_members.user_id` are both UUIDs and whether the latter references the former as intended.
+2. The actual `public.company_members` column types, the `company_id` target/key, role values, uniqueness rules, and active/disabled membership semantics.
+3. The actual Data API exposed-schema configuration and whether a dedicated server-only lookup route is already configured.
+4. Effective schema/table/function privileges for `service_role`, `anon`, and `authenticated`, including default privileges.
+5. Whether the private membership table can remain inaccessible to client roles and be queried only by a reviewed server-side mechanism.
+6. The ownership/provisioning process for identity links and company memberships, including disable, revoke, transfer, and recovery.
 
 If these facts cannot be confirmed, keep the membership resolver isolated and fail closed. Do not expose the `private` schema merely to make PostgREST access convenient.
 
@@ -42,4 +45,3 @@ This is a transcription of the user-shared dashboard view, not an independent AP
 ## Updated decision
 
 The dashboard observation supports keeping the membership table in the unexposed `private` schema, but it does not establish a safe lookup mechanism. Continue to block SQL execution and adapter wiring until effective grants/default privileges and a reviewed server-only access route are verified by an authorized administrator. Prefer a narrowly granted server-only mechanism; do not expose `private` or enable broad table exposure to make the lookup work.
-

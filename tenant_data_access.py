@@ -94,6 +94,12 @@ def tenant_insert_payload(
         raise TenantAccessDenied("The tenant ID must come only from the trusted context.")
     if any(key not in TICKET_INSERT_FIELDS for key in payload):
         raise TenantAccessDenied("Ticket insert contains a non-allowlisted field.")
+    ticket_id = payload.get("ticket_id")
+    if (
+        not isinstance(ticket_id, str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", ticket_id)
+    ):
+        raise TenantAccessDenied("Ticket insert requires a valid ticket ID.")
 
     result = dict(payload)
     result["company_id"] = company_id

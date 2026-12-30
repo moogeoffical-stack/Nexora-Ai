@@ -14,6 +14,14 @@ from tenant_access import TenantContext, TenantAccessDenied, resolve_tenant_cont
 CLOCK_SKEW_SECONDS = 60
 
 
+def _is_finite_number(value: Any) -> bool:
+    """Check NumericDate values without allowing huge integers to raise."""
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 def _verified_identity_claims(user: Any, expected_issuer: object, *, now: float | None = None) -> tuple[str, str]:
     """Validate login, exact issuer/subject, verified email, and token times."""
     if user is None or getattr(user, "is_logged_in", False) is not True:
@@ -49,15 +57,22 @@ def _verified_identity_claims(user: Any, expected_issuer: object, *, now: float 
     if (
         isinstance(issued_at, bool)
         or not isinstance(issued_at, (int, float))
-        or not math.isfinite(issued_at)
+        or not _is_finite_number(issued_at)
+        or issued_at < 0
         or isinstance(expires_at, bool)
         or not isinstance(expires_at, (int, float))
-        or not math.isfinite(expires_at)
+        or not _is_finite_number(expires_at)
+        or expires_at < 0
     ):
         raise TenantAccessDenied("The OIDC token time claims are missing or malformed.")
 
     current_time = time.time() if now is None else now
-    if not isinstance(current_time, (int, float)) or isinstance(current_time, bool) or not math.isfinite(current_time):
+    if (
+        not isinstance(current_time, (int, float))
+        or isinstance(current_time, bool)
+        or not _is_finite_number(current_time)
+        or current_time < 0
+    ):
         raise TenantAccessDenied("The server clock value is invalid.")
     if expires_at <= current_time:
         raise TenantAccessDenied("The OIDC identity token has expired.")

@@ -44,3 +44,21 @@ Existing ticket and log rows must not be assigned to a company by guessing from 
 - Do not weaken RLS or expose private membership data to client roles.
 - Do not merge PR #20, touch `main`, execute production SQL, change secrets, or deploy as part of this work.
 - This audit does not establish multi-tenant readiness and does not authorize onboarding additional companies.
+
+
+## Additional export and outbound-notification review (2026-12-30)
+
+The current `app.py` implementation also contains these paths:
+
+| Path | Current behavior | Tenant-isolation requirement |
+|---|---|---|
+| Transcript export | The workspace exports the current Streamlit session's displayed messages to a text file. | Keep it limited to the authenticated session and never populate it from a global conversation query. Once tenant context is integrated, verify the session cannot be reused across identities or companies. |
+| Support webhook | When configured, the app posts the newly created ticket ID, timestamp, organization display name, priority, and issue text to one configured HTTPS webhook. | Treat this as an external data disclosure. Before multi-tenant activation, define approved per-tenant destinations or an explicitly approved central processor, authenticate/sign requests, and ensure retries/status updates retain the same trusted tenant ownership. |
+| Gmail notification | Ticket email delivery uses the configured Nexora inbox integration. | Confirm the recipient, tenant routing, and data-minimization policy before sending tenant-specific customer content; a global inbox must not imply that all tenants have consented to a shared processor. |
+| Ticket status update after notification | Email/webhook outcomes call the existing update helper, which currently filters only by ticket ID. | The update must require both the trusted company ID and ticket ID, and must fail closed if either is missing or if the returned row count is not exactly one. |
+
+The transcript export is currently session-local, but that fact alone does not establish tenant isolation for the cloud ticket/log tables. Webhook and email delivery are outbound paths and must be included in the tenant threat model, not treated as harmless UI features.
+
+## Implementation gate reaffirmed
+
+The current application still has no trusted tenant context in its main request flow. Do not add a guessed `company_id`, derive ownership from organization display text, or activate a permissive default tenant. The next implementation step remains blocked on a verified server-side identity-to-membership lookup and a reviewed database ownership/access design. Until those exist, global cloud ticket and audit-log views must not be represented as tenant-isolated.

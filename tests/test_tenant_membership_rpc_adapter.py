@@ -1,15 +1,15 @@
-"""Synthetic network-mocked tests for the fixed membership RPC adapter."""
+"""Synthetic network-mocked tests for the configured membership RPC adapter."""
 import unittest
 
 from tenant_access import TenantAccessDenied, resolve_tenant_context_with_lookup
-from tenant_membership_rpc_adapter import (
-    MembershipLookupError, RPC_PATH, TenantMembershipRpcAdapter,
-)
+from tenant_membership_rpc_adapter import MembershipLookupError, TenantMembershipRpcAdapter
 
 ISSUER = "https://accounts.google.com"
 SUBJECT = "synthetic-google-subject"
 COMPANY_A = "dc183534-36d8-46dc-bca8-48a3707ece4f"
 COMPANY_B = "6d7c54df-68d1-4e95-b11f-2a29ac3c00f7"
+# Test-only placeholder. This is not a proposed or deployed RPC name.
+TEST_RPC_PATH = "/rest/v1/rpc/synthetic_membership_lookup"
 
 
 class FakeResponse:
@@ -34,6 +34,7 @@ def make_adapter(transport, **kwargs):
     return TenantMembershipRpcAdapter(
         supabase_url="https://synthetic.supabase.co",
         expected_issuer=ISSUER,
+        rpc_path=TEST_RPC_PATH,
         server_headers={"apikey": "sb_secret_synthetic"},
         request_fn=transport,
         **kwargs,
@@ -51,7 +52,7 @@ class MembershipRpcAdapterTests(unittest.TestCase):
         }])
         method, url, kwargs = transport.calls[0]
         self.assertEqual(method, "POST")
-        self.assertTrue(url.endswith(RPC_PATH))
+        self.assertTrue(url.endswith(TEST_RPC_PATH))
         self.assertEqual(kwargs["json"], {"p_issuer": ISSUER, "p_subject": SUBJECT})
         context = resolve_tenant_context_with_lookup(
             issuer=ISSUER, subject=SUBJECT, expected_issuer=ISSUER,
@@ -134,12 +135,29 @@ class MembershipRpcAdapterTests(unittest.TestCase):
         with self.assertRaises(MembershipLookupError):
             adapter(ISSUER, SUBJECT)
 
-    def test_fixed_rpc_path_cannot_be_overridden_by_caller(self):
+    def test_rpc_path_is_fixed_after_trusted_construction(self):
         transport = Transport(FakeResponse([]))
         adapter = make_adapter(transport)
         with self.assertRaises(TypeError):
-            adapter(ISSUER, SUBJECT, rpc_path="/rest/v1/other")
+            adapter(ISSUER, SUBJECT, rpc_path="/rest/v1/rpc/other")
         self.assertEqual(transport.calls, [])
+        self.assertEqual(transport.calls, [])
+
+    def test_rejects_unapproved_path_shapes_at_construction(self):
+        for path in (
+            "/rest/v1/rpc/",
+            "/rest/v1/rpc/name/extra",
+            "https://evil.example/rest/v1/rpc/name",
+            "/rest/v1/rpc/name?select=*",
+            "/rest/v1/private/name",
+        ):
+            with self.subTest(path=path), self.assertRaises(MembershipLookupError):
+                TenantMembershipRpcAdapter(
+                    supabase_url="https://synthetic.supabase.co",
+                    expected_issuer=ISSUER, rpc_path=path,
+                    server_headers={"apikey": "sb_secret_synthetic"},
+                    request_fn=Transport(),
+                )
 
     def test_rejects_client_or_mixed_credentials(self):
         for headers in (
@@ -150,8 +168,8 @@ class MembershipRpcAdapterTests(unittest.TestCase):
             with self.subTest(headers=headers), self.assertRaises(MembershipLookupError):
                 TenantMembershipRpcAdapter(
                     supabase_url="https://synthetic.supabase.co",
-                    expected_issuer=ISSUER, server_headers=headers,
-                    request_fn=Transport(),
+                    expected_issuer=ISSUER, rpc_path=TEST_RPC_PATH,
+                    server_headers=headers, request_fn=Transport(),
                 )
 
     def test_no_cross_identity_cache(self):

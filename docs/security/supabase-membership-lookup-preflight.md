@@ -42,6 +42,16 @@ The project administrator shared the Data API Settings screen for the target pro
 
 This is a transcription of the user-shared dashboard view, not an independent API/database inspection. It records the visible Data API exposure settings only; it does **not** prove effective database grants, default privileges, RLS behavior, or the existence/accessibility of a server-only RPC. The `private` schema must remain unexposed. Do not change these settings or press Save as part of this preflight.
 
+## Lookup transport finding
+
+The draft grants `service_role` SELECT on `private.company_oidc_memberships`, but the user-shared Data API settings show that the `private` schema is not exposed and that zero functions are exposed. Therefore, the draft's grants alone do not establish a usable PostgREST lookup path. A server-side Supabase REST client cannot assume it can query a table in an unexposed schema, and no RPC endpoint is currently evidenced by the shared settings.
+
+A safe next design decision must choose and review one server-only transport, for example:
+- a narrowly scoped server-side database connection that can query the unexposed private table; or
+- a carefully reviewed server-only RPC in an already-approved exposed schema, with fixed `search_path`, strict input validation, minimal returned fields, and EXECUTE restricted to the intended server role.
+
+Do not expose the `private` schema, enable broad table/function exposure, or add client-role grants as a shortcut. Do not create or execute an RPC migration until the project administrator explicitly approves the design and staging review. The current repository does not prove which transport is configured or available.
+
 ## Updated decision
 
 The dashboard observation supports keeping the membership table in the unexposed `private` schema, but it does not establish a safe lookup mechanism. Continue to block SQL execution and adapter wiring until effective grants/default privileges and a reviewed server-only access route are verified by an authorized administrator. Prefer a narrowly granted server-only mechanism; do not expose `private` or enable broad table exposure to make the lookup work.

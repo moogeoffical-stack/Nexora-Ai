@@ -42,12 +42,11 @@ Use a private server-only mapping table, provisionally `private.company_oidc_mem
 
 - `issuer` (exact validated OIDC issuer)
 - `subject` (exact verified OIDC `sub`)
-- `company_id` (FK to `public.companies.id`)
-- `role` constrained to `owner`, `admin`, or `agent`
+- `user_id` (UUID FK to `auth.users(id)`), linked only through an independently verified administrative process
 - `enabled` boolean and timestamps
-- unique constraint on (`issuer`, `subject`, `company_id`), NOT on (`issuer`, `subject`) alone
+- unique constraint on (`issuer`, `subject`) because this table links one external identity to one Supabase Auth user; it is not the company-membership table
 
-This composite key is required because one identity may belong to multiple companies. The server-side lookup must return the complete set of memberships for the exact issuer+subject, and the resolver must require a selected company whenever multiple memberships are returned. The selected company is accepted only if exactly one enabled row matches it. Never trust a client-provided role or company label.
+One identity may belong to multiple companies through multiple authoritative rows in `public.company_members` for the linked `user_id`. The server-side lookup must return the complete set of company memberships for the exact issuer+subject, taking `company_id` and `role` only from `company_members`. The resolver requires an explicit company selection when multiple memberships are returned and accepts it only when exactly one enabled membership row matches. Never trust a client-provided role or company label.
 
 Security requirements:
 

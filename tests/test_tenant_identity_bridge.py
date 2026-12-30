@@ -2,16 +2,13 @@ import unittest
 from types import SimpleNamespace
 
 from tenant_access import TenantAccessDenied
-from tenant_identity_bridge import (
-    resolve_streamlit_member_tenant,
-    resolve_streamlit_tenant,
-)
-
+from tenant_identity_bridge import resolve_streamlit_member_tenant, resolve_streamlit_tenant
 
 ISSUER = "https://accounts.google.com"
 SUBJECT = "google-subject-123"
 COMPANY_A = "dc183534-36d8-46dc-bca8-48a3707ece4f"
 ALLOWLIST = ["owner@example.com"]
+NOW = 1_800_000_000
 
 
 def user(**overrides):
@@ -21,6 +18,8 @@ def user(**overrides):
         "sub": SUBJECT,
         "email": "owner@example.com",
         "email_verified": True,
+        "iat": NOW - 60,
+        "exp": NOW + 3600,
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -47,130 +46,135 @@ class TenantIdentityBridgeTests(unittest.TestCase):
             return [membership()]
 
         context = resolve_streamlit_tenant(
-            user=user(),
-            allowed_emails=ALLOWLIST,
-            expected_issuer=ISSUER,
-            membership_lookup=lookup,
+            user=user(), allowed_emails=ALLOWLIST, expected_issuer=ISSUER,
+            membership_lookup=lookup, now=NOW,
         )
-
         self.assertEqual(context.company_id, COMPANY_A)
         self.assertEqual(context.role, "owner")
         self.assertEqual(calls, [(ISSUER, SUBJECT)])
 
     def test_member_flow_allows_verified_employee_outside_global_owner_allowlist(self):
-        employee = user(email="employee@customer.example")
-
         context = resolve_streamlit_member_tenant(
-            user=employee,
+            user=user(email="employee@customer.example"),
             expected_issuer=ISSUER,
-            membership_lookup=lambda issuer, subject: [
-                membership(role="agent")
-            ],
+            membership_lookup=lambda issuer, subject: [membership(role="agent")],
+            now=NOW,
         )
-
         self.assertEqual(context.company_id, COMPANY_A)
         self.assertEqual(context.role, "agent")
 
     def test_member_flow_denies_identity_without_membership(self):
         with self.assertRaises(TenantAccessDenied):
             resolve_streamlit_member_tenant(
-                user=user(email="employee@customer.example"),
-                expected_issuer=ISSUER,
-                membership_lookup=lambda *_: [],
+                user=user(email="employee@customer.example"), expected_issuer=ISSUER,
+                membership_lookup=lambda *_: [], now=NOW,
             )
 
     def test_member_flow_rejects_unverified_email_before_lookup(self):
         def lookup(*_args):
             self.fail("Lookup must not run for an unverified email.")
-
         with self.assertRaises(TenantAccessDenied):
             resolve_streamlit_member_tenant(
                 user=user(email="employee@customer.example", email_verified=False),
-                expected_issuer=ISSUER,
-                membership_lookup=lookup,
+                expected_issuer=ISSUER, membership_lookup=lookup, now=NOW,
             )
 
     def test_rejects_untrusted_issuer_before_lookup(self):
         def lookup(*_args):
             self.fail("Lookup must not run for an untrusted issuer.")
-
         with self.assertRaises(TenantAccessDenied):
             resolve_streamlit_tenant(
-                user=user(iss="https://attacker.example"),
-                allowed_emails=ALLOWLIST,
-                expected_issuer=ISSUER,
-                membership_lookup=lookup,
+                user=user(iss="https://attacker.example"), allowed_emails=ALLOWLIST,
+                expected_issuer=ISSUER, membership_lookup=lookup, now=NOW,
             )
 
     def test_rejects_unverified_or_unapproved_email_before_lookup(self):
-        for identity in (
-            user(email_verified=False),
-            user(email="other@example.com"),
-        ):
+        for identity in (user(email_verified=False), user(email="other@example.com")):
             with self.subTest(identity=identity):
                 with self.assertRaises(TenantAccessDenied):
                     resolve_streamlit_tenant(
-                        user=identity,
-                        allowed_emails=ALLOWLIST,
-                        expected_issuer=ISSUER,
-                        membership_lookup=lambda *_: [membership()],
+                        user=identity, allowed_emails=ALLOWLIST, expected_issuer=ISSUER,
+                        membership_lookup=lambda *_: [membership()], now=NOW,
                     )
 
     def test_rejects_logged_out_user(self):
         with self.assertRaises(TenantAccessDenied):
             resolve_streamlit_tenant(
-                user=user(is_logged_in=False),
-                allowed_emails=ALLOWLIST,
-                expected_issuer=ISSUER,
-                membership_lookup=lambda *_: [membership()],
+                user=user(is_logged_in=False), allowed_emails=ALLOWLIST,
+                expected_issuer=ISSUER, membership_lookup=lambda *_: [membership()],
+                now=NOW,
             )
 
     def test_rejects_missing_membership(self):
         with self.assertRaises(TenantAccessDenied):
             resolve_streamlit_tenant(
-                user=user(),
-                allowed_emails=ALLOWLIST,
-                expected_issuer=ISSUER,
-                membership_lookup=lambda *_: [],
+                user=user(), allowed_emails=ALLOWLIST, expected_issuer=ISSUER,
+                membership_lookup=lambda *_: [], now=NOW,
             )
 
     def test_rejects_duplicate_membership(self):
         with self.assertRaises(TenantAccessDenied):
             resolve_streamlit_tenant(
-                user=user(),
-                allowed_emails=ALLOWLIST,
-                expected_issuer=ISSUER,
-                membership_lookup=lambda *_: [membership(), membership()],
+                user=user(), allowed_emails=ALLOWLIST, expected_issuer=ISSUER,
+                membership_lookup=lambda *_: [membership(), membership()], now=NOW,
             )
 
     def test_rejects_disabled_membership(self):
         with self.assertRaises(TenantAccessDenied):
             resolve_streamlit_tenant(
-                user=user(),
-                allowed_emails=ALLOWLIST,
-                expected_issuer=ISSUER,
-                membership_lookup=lambda *_: [membership(enabled=False)],
+                user=user(), allowed_emails=ALLOWLIST, expected_issuer=ISSUER,
+                membership_lookup=lambda *_: [membership(enabled=False)], now=NOW,
             )
 
     def test_fails_closed_when_lookup_raises(self):
         def lookup(*_args):
             raise RuntimeError("database unavailable")
-
         with self.assertRaises(TenantAccessDenied):
             resolve_streamlit_tenant(
-                user=user(),
-                allowed_emails=ALLOWLIST,
-                expected_issuer=ISSUER,
-                membership_lookup=lookup,
+                user=user(), allowed_emails=ALLOWLIST, expected_issuer=ISSUER,
+                membership_lookup=lookup, now=NOW,
             )
 
     def test_rejects_missing_lookup_adapter(self):
         with self.assertRaises(TenantAccessDenied):
             resolve_streamlit_tenant(
-                user=user(),
-                allowed_emails=ALLOWLIST,
-                expected_issuer=ISSUER,
-                membership_lookup=None,
+                user=user(), allowed_emails=ALLOWLIST, expected_issuer=ISSUER,
+                membership_lookup=None, now=NOW,
+            )
+
+    def test_rejects_expired_token_before_lookup(self):
+        def lookup(*_args):
+            self.fail("Lookup must not run for an expired token.")
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_tenant(
+                user=user(exp=NOW), allowed_emails=ALLOWLIST, expected_issuer=ISSUER,
+                membership_lookup=lookup, now=NOW,
+            )
+
+    def test_rejects_missing_or_malformed_time_claims(self):
+        for claims in ({"iat": None}, {"exp": None}, {"iat": True}, {"exp": "not-a-timestamp"}):
+            with self.subTest(claims=claims):
+                with self.assertRaises(TenantAccessDenied):
+                    resolve_streamlit_tenant(
+                        user=user(**claims), allowed_emails=ALLOWLIST,
+                        expected_issuer=ISSUER, membership_lookup=lambda *_: [membership()],
+                        now=NOW,
+                    )
+
+    def test_rejects_future_issued_token_beyond_clock_skew(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_tenant(
+                user=user(iat=NOW + 61), allowed_emails=ALLOWLIST,
+                expected_issuer=ISSUER, membership_lookup=lambda *_: [membership()],
+                now=NOW,
+            )
+
+    def test_rejects_inconsistent_time_claims(self):
+        with self.assertRaises(TenantAccessDenied):
+            resolve_streamlit_tenant(
+                user=user(iat=NOW + 100, exp=NOW + 50), allowed_emails=ALLOWLIST,
+                expected_issuer=ISSUER, membership_lookup=lambda *_: [membership()],
+                now=NOW,
             )
 
 

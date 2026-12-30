@@ -66,6 +66,18 @@ class TenantPostgrestAdapterTests(unittest.TestCase):
         self.assertEqual(kwargs["params"]["limit"], "200")
         self.assertIn("company_id", kwargs["params"]["select"])
 
+    def test_ticket_list_rejects_foreign_tenant_rows_even_if_filter_was_sent(self):
+        self.transport.response = FakeResponse([
+            {"company_id": COMPANY_A},
+            {"company_id": COMPANY_B},
+        ])
+        with self.assertRaises(TenantAdapterError):
+            self.adapter.list_tickets(self.tenant_a)
+        self.assertEqual(
+            self.transport.calls[0][2]["params"]["company_id"],
+            f"eq.{COMPANY_A}",
+        )
+
     def test_audit_log_list_always_uses_context_company_filter(self):
         self.adapter.list_audit_logs(self.tenant_b, limit=0)
         method, _, kwargs = self.transport.calls[0]
@@ -73,6 +85,11 @@ class TenantPostgrestAdapterTests(unittest.TestCase):
         self.assertEqual(kwargs["params"]["company_id"], f"eq.{COMPANY_B}")
         self.assertEqual(kwargs["params"]["limit"], "1")
         self.assertIn("company_id", kwargs["params"]["select"])
+
+    def test_audit_log_list_rejects_foreign_tenant_rows(self):
+        self.transport.response = FakeResponse([{"company_id": COMPANY_A}])
+        with self.assertRaises(TenantAdapterError):
+            self.adapter.list_audit_logs(self.tenant_b)
 
     def test_known_ticket_id_update_contains_tenant_and_record_filters(self):
         self.transport.response = FakeResponse([{

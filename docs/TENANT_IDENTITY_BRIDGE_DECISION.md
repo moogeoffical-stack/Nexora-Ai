@@ -6,7 +6,7 @@ Design only. This record does not authorize production changes, SQL execution, S
 ## Current facts
 - The Streamlit gate accepts a logged-in Google identity only when its email is verified and on the explicit server-side allowlist.
 - The gate currently reads `email`, `email_verified`, and `sub`; it does not validate or compare the OIDC issuer (`iss`).
-- The tenant resolver requires an exact issuer + subject pair and a single enabled membership row. It is not wired to the app or database.
+- The tenant resolver requires an exact issuer + subject identity link and supports multiple company-membership rows with explicit company selection. It is not wired to the app or database.
 - Existing `company_members.user_id` represents a Supabase Auth user UUID. A Google OIDC `sub` is not interchangeable with `auth.uid()`.
 - Existing tickets and logs do not have a trusted `company_id`.
 - `requirements.txt` declares `streamlit[auth]` without a version pin, so the exact deployed Streamlit version is not established by the repository.
@@ -24,7 +24,7 @@ For the current Streamlit-native Google sign-in architecture, the candidate brid
 The remaining infrastructure blocker is the private-schema lookup path in the actual Supabase project. Do not assume PostgREST exposes the private schema. If private-schema access is not supported, design a narrowly scoped server-only database function or trusted database connection and review its privileges. Also define owner provisioning, disable/revoke, transfer, and recovery procedures.
 
 ## Authorization invariants
-- Exactly one active membership must match (issuer, subject); zero or multiple matches deny access.
+- Exactly one enabled identity-link row must match (issuer, subject). Its linked Auth user may have multiple company memberships; zero memberships deny access, and multiple memberships require explicit company selection with exactly one matching row.
 - The tenant ID and role come only from the trusted membership record.
 - The issuer must equal a server-configured expected issuer and the subject must come from the validated login session.
 - No authorization by email equality, email domain, display company name, URL parameter, form field, or session-supplied company ID.
@@ -64,7 +64,7 @@ Nexora must enforce tenant isolation as a security invariant, not as a UI conven
 - Cross-tenant access is denied by default. Missing identity, missing membership, disabled membership, duplicate membership, unknown tenant, or ambiguous ownership must fail closed.
 
 ### Isolation layers
-1. Identity: validate the OIDC issuer and subject from the authenticated server-side session; resolve one owner-provisioned active membership.
+1. Identity: validate the OIDC issuer and subject from the authenticated server-side session; resolve one owner-provisioned identity link and all of that Auth user's company memberships.
 2. Application: pass a trusted tenant context to every data-access function; avoid unscoped helper functions.
 3. Database: add tenant ownership with reviewed migrations and enforce tenant scoping using appropriate database constraints and policies. Do not weaken current anon INSERT-only ticket protections or expose public ticket/log reads.
 4. Operations: isolate scheduled tasks, exports, email alerts, webhooks, caches, and support tooling by tenant.
@@ -103,9 +103,10 @@ tests below are implemented and approved.
 - Every tenant-owned database row must carry an immutable, server-assigned
   `company_id`; never derive authorization from a display name, browser input,
   URL parameter, or editable Streamlit session state.
-- Resolve a verified identity to exactly one enabled membership using a
-  trusted server-side lookup. Reject missing, duplicate, disabled, malformed,
-  or ambiguous memberships by default.
+- Resolve a verified identity to exactly one enabled identity-link row using a
+  trusted server-side lookup. Retrieve all company memberships for its Auth user;
+  require explicit selection when multiple exist and reject missing, duplicate,
+  disabled, malformed, or ambiguous per-company memberships.
 - Every read, insert, update, delete, search, export, scheduled task, cache key,
   webhook, and notification must be scoped to the resolved tenant. Record
   updates must match both the record identifier and trusted `company_id`.

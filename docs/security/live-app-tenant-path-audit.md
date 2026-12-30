@@ -21,6 +21,7 @@ The following findings were verified against the branch version of `app.py` duri
 | `save_interaction` | 1295–1338 | Inserts audit logs with `company_name`, query, and response using the publishable/anon key. | No trusted `company_id` ownership is attached. Preserve sensitive-data masking and current permissions. |
 | `load_cloud_audit_logs` | 1340–1378 | GETs audit history with the server-side read key and no company filter. | Can expose logs across companies if the key has broad table access. |
 | UI/session company label | e.g. 449, 485, 1219, 1299, 1538, 1841 | Uses `st.session_state.company_name` for display and prompt context. | It is display metadata only and must never become an authorization boundary. |
+| Institution settings and Knowledge Base | 2231–2279 | The settings form writes `company_name`, `company_context`, and `knowledge_base` to `st.session_state`; upload also loads KB text into session state. UI reports settings saved for this session. | No persistent tenant-owned settings/KB table or trusted `company_id` path is present in this app code. These values are session-local, not a multi-tenant institutional configuration store. Do not create assumed tables or route them through adapters until schema and retention requirements are approved. |
 
 Line numbers are approximate and may move as the file changes. Re-check the named functions before implementation.
 
@@ -42,3 +43,10 @@ Line numbers are approximate and may move as the file changes. Re-check the name
 - Do not expose the `private` schema, enable broad Data API exposure, or add client-role privileges as a shortcut.
 - Do not claim multi-tenant readiness, onboard additional companies, deploy, run SQL, or change production configuration based on this audit.
 - Keep PR #20 Draft and unmerged pending the separate verification and approval gates.
+
+
+## Settings and Knowledge Base findings
+
+A focused review of the Institution Settings & Knowledge Base tab (approximately lines 2231–2279) confirmed that the form stores `company_name`, `company_context`, and `knowledge_base` in Streamlit session state. Uploaded `.txt`/`.md` content is also loaded into session state. The success message explicitly says the profile was saved for the current session. No persistent settings or Knowledge Base table/API path was found in this `app.py` review.
+
+The tenant settings and Knowledge Base payload/filter builders in `tenant_data_access.py` are therefore contract helpers only. There is no verified live table name, column contract, lifecycle, or database policy to target. Do not guess a table name or wire these helpers to production. Before persistence is implemented, define and review the schema, owner/admin/agent permissions, published-versus-draft retrieval rules, document update/delete semantics, versioning, and tenant A/B staging tests.

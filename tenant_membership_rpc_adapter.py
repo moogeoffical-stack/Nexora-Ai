@@ -1,9 +1,10 @@
-"""Server-only, fail-closed adapter for the fixed active-membership RPC.
+"""Server-only, fail-closed adapter for an explicitly configured membership RPC.
 
-This module is not wired into app.py. It accepts only verified OIDC identity
-arguments from the identity bridge and returns resolver-shaped internal rows.
-The database RPC must independently enforce active membership filtering.
+This module is not wired into app.py. The RPC name/path is intentionally not
+invented here: deployment must supply the exact path only after the staging
+database contract has been reviewed and approved.
 """
+import re
 from collections.abc import Callable, Mapping
 from typing import Any
 from uuid import UUID
@@ -11,8 +12,8 @@ from uuid import UUID
 from tenant_access import ALLOWED_ROLES, TenantAccessDenied
 
 
-RPC_PATH = "/rest/v1/rpc/nexora_lookup_active_memberships"
 RPC_FIELDS = frozenset({"company_id", "role"})
+_RPC_PATH_PATTERN = re.compile(r"^/rest/v1/rpc/[a-z][a-z0-9_]*$")
 
 
 class MembershipLookupError(TenantAccessDenied):
@@ -20,13 +21,14 @@ class MembershipLookupError(TenantAccessDenied):
 
 
 class TenantMembershipRpcAdapter:
-    """Fixed-path PostgREST RPC adapter; no cache and no caller-controlled query."""
+    """Configured-path PostgREST RPC adapter; no cache or caller-controlled query."""
 
     def __init__(
         self,
         *,
         supabase_url: str,
         expected_issuer: str,
+        rpc_path: str,
         server_headers: Mapping[str, str],
         request_fn: Callable[..., Any],
     ) -> None:
@@ -34,6 +36,8 @@ class TenantMembershipRpcAdapter:
             raise MembershipLookupError("A valid HTTPS Supabase URL is required.")
         if not isinstance(expected_issuer, str) or not expected_issuer or expected_issuer != expected_issuer.strip():
             raise MembershipLookupError("A fixed trusted OIDC issuer is required.")
+        if not isinstance(rpc_path, str) or not _RPC_PATH_PATTERN.fullmatch(rpc_path):
+            raise MembershipLookupError("An explicitly approved fixed membership RPC path is required.")
         if not isinstance(server_headers, Mapping):
             raise MembershipLookupError("Server-only Supabase credentials are required.")
         headers = {str(k).lower(): v for k, v in server_headers.items() if isinstance(k, str)}
@@ -53,6 +57,7 @@ class TenantMembershipRpcAdapter:
             raise MembershipLookupError("A trusted HTTP transport is required.")
         self._base_url = supabase_url.rstrip("/")
         self._expected_issuer = expected_issuer
+        self._rpc_path = rpc_path
         self._headers = dict(server_headers)
         self._request = request_fn
 
@@ -66,7 +71,7 @@ class TenantMembershipRpcAdapter:
         try:
             response = self._request(
                 "POST",
-                f"{self._base_url}{RPC_PATH}",
+                f"{self._base_url}{self._rpc_path}",
                 headers={**self._headers, "Content-Type": "application/json", "Accept": "application/json"},
                 json={"p_issuer": issuer, "p_subject": subject},
                 timeout=10,

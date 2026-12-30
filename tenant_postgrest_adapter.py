@@ -1,0 +1,116 @@
+"""Server-side PostgREST adapter methods requiring a resolver-issued tenant context.
+
+This adapter is deliberately not wired into app.py. It is safe groundwork only:
+the live tables must first gain independently verified company_id ownership,
+and the trusted OIDC membership lookup must be approved and connected.
+"""
+from collections.abc import Callable, Mapping
+from typing import Any
+
+from tenant_access import TenantAccessDenied, TenantContext
+from tenant_data_access import (
+    tenant_audit_log_list_filter_params,
+    tenant_ticket_list_filter_params,
+    tenant_ticket_status_update_filter_params,
+    tenant_ticket_status_update_payload,
+)
+
+
+class TenantAdapterError(RuntimeError):
+    """Raised when a tenant-scoped PostgREST operation cannot be verified."""
+
+
+class TenantPostgrestAdapter:
+    """Narrow ticket/log adapter; credentials and HTTP transport stay server-side."""
+
+    def __init__(
+        self,
+        *,
+        supabase_url: str,
+        server_headers: Mapping[str, str],
+        request_fn: Callable[..., Any],
+    ) -> None:
+        if not isinstance(supabase_url, str) or not supabase_url.startswith("https://"):
+            raise TenantAdapterError("A valid HTTPS Supabase URL is required.")
+        if not isinstance(server_headers, Mapping) or not server_headers.get("apikey"):
+            raise TenantAdapterError("Server-side Supabase headers are required.")
+        if not callable(request_fn):
+            raise TenantAdapterError("A trusted HTTP request function is required.")
+        self._base_url = supabase_url.rstrip("/")
+        self._headers = dict(server_headers)
+        self._request = request_fn
+
+    def _get_rows(self, *, table: str, params: Mapping[str, Any], limit: int) -> list[dict[str, Any]]:
+        safe_limit = min(max(int(limit), 1), 200)
+        response = self._request(
+            "GET",
+            f"{self._base_url}/rest/v1/{table}",
+            headers={**self._headers, "Accept": "application/json"},
+            params={**dict(params), "limit": str(safe_limit)},
+            timeout=15,
+        )
+        if not response.ok:
+            raise TenantAdapterError(f"Tenant-scoped {table} read failed ({response.status_code}).")
+        rows = response.json()
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+            raise TenantAdapterError(f"Tenant-scoped {table} response was malformed.")
+        return rows
+
+    def list_tickets(self, context: TenantContext, limit: int = 100) -> list[dict[str, Any]]:
+        params = tenant_ticket_list_filter_params(context)
+        params.update({
+            "select": "ticket_id,company_id,created_at,organization_name,priority,customer_issue,delivery_status,email_status",
+            "order": "created_at.desc",
+        })
+        return self._get_rows(table="nexora_tickets", params=params, limit=limit)
+
+    def list_audit_logs(self, context: TenantContext, limit: int = 100) -> list[dict[str, Any]]:
+        params = tenant_audit_log_list_filter_params(context)
+        params.update({
+            "select": "id,company_id,company_name,user_query,ai_response,created_at",
+            "order": "created_at.desc",
+        })
+        return self._get_rows(table="nexora_logs", params=params, limit=limit)
+
+    def update_ticket_delivery(
+        self,
+        context: TenantContext,
+        *,
+        ticket_id: str,
+        email_status: str,
+        delivery_status: str,
+    ) -> dict[str, Any]:
+        # Build/validate context-derived tenant filter and the strict update body
+        # before invoking the network transport.
+        params = tenant_ticket_status_update_filter_params(context, ticket_id=ticket_id)
+        params["select"] = "ticket_id,company_id,email_status,delivery_status"
+        payload = tenant_ticket_status_update_payload(
+            context,
+            {"email_status": email_status, "delivery_status": delivery_status},
+        )
+        response = self._request(
+            "PATCH",
+            f"{self._base_url}/rest/v1/nexora_tickets",
+            headers={
+                **self._headers,
+                "Content-Type": "application/json",
+                "Prefer": "return=representation",
+            },
+            params=params,
+            json=payload,
+            timeout=15,
+        )
+        if not response.ok:
+            raise TenantAdapterError(f"Tenant-scoped ticket update failed ({response.status_code}).")
+        rows = response.json()
+        if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+            raise TenantAdapterError("Ticket update did not confirm exactly one row.")
+        row = rows[0]
+        if (
+            row.get("ticket_id") != ticket_id
+            or row.get("company_id") != context.company_id
+            or row.get("email_status") != email_status
+            or row.get("delivery_status") != delivery_status
+        ):
+            raise TenantAdapterError("Ticket update response did not match the tenant and requested values.")
+        return row

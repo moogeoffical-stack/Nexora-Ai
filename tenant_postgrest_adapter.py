@@ -10,6 +10,8 @@ from typing import Any
 from tenant_access import TenantAccessDenied, TenantContext
 from tenant_data_access import (
     tenant_audit_log_list_filter_params,
+    tenant_insert_payload,
+    tenant_log_insert_payload,
     tenant_ticket_list_filter_params,
     tenant_ticket_status_update_filter_params,
     tenant_ticket_status_update_payload,
@@ -66,6 +68,60 @@ class TenantPostgrestAdapter:
         if any(row.get("company_id") != expected_company_id for row in rows):
             raise TenantAdapterError(f"Tenant-scoped {table} returned a row outside the active tenant.")
         return rows
+
+    def create_ticket(self, context: TenantContext, payload: Mapping[str, Any]) -> dict[str, Any]:
+        """Insert one ticket with ownership injected from the trusted context.
+
+        This requires a separately reviewed database write path and company_id
+        column. It does not use or change the existing anon INSERT-only path.
+        """
+        body = tenant_insert_payload(context, payload)
+        response = self._request(
+            "POST",
+            f"{self._base_url}/rest/v1/nexora_tickets",
+            headers={
+                **self._headers,
+                "Content-Type": "application/json",
+                "Prefer": "return=representation",
+            },
+            params={"select": "ticket_id,company_id"},
+            json=body,
+            timeout=15,
+        )
+        if not response.ok:
+            raise TenantAdapterError(f"Tenant-scoped ticket insert failed ({response.status_code}).")
+        rows = response.json()
+        if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+            raise TenantAdapterError("Ticket insert did not confirm exactly one row.")
+        row = rows[0]
+        if row.get("company_id") != context.company_id or row.get("ticket_id") != body.get("ticket_id"):
+            raise TenantAdapterError("Ticket insert response did not confirm the active tenant and ticket ID.")
+        return row
+
+    def create_audit_log(self, context: TenantContext, payload: Mapping[str, Any]) -> dict[str, Any]:
+        """Insert one audit log with trusted ownership; masking remains upstream."""
+        body = tenant_log_insert_payload(context, payload)
+        response = self._request(
+            "POST",
+            f"{self._base_url}/rest/v1/nexora_logs",
+            headers={
+                **self._headers,
+                "Content-Type": "application/json",
+                "Prefer": "return=representation",
+            },
+            params={"select": "id,company_id"},
+            json=body,
+            timeout=15,
+        )
+        if not response.ok:
+            raise TenantAdapterError(f"Tenant-scoped audit-log insert failed ({response.status_code}).")
+        rows = response.json()
+        if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+            raise TenantAdapterError("Audit-log insert did not confirm exactly one row.")
+        row = rows[0]
+        if row.get("company_id") != context.company_id:
+            raise TenantAdapterError("Audit-log insert response did not confirm the active tenant.")
+        return row
 
     def list_tickets(self, context: TenantContext, limit: int = 100) -> list[dict[str, Any]]:
         params = tenant_ticket_list_filter_params(context)

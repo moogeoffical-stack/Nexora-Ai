@@ -51,7 +51,10 @@ class TenantPostgrestAdapterTests(unittest.TestCase):
         self.transport = RecordingTransport()
         self.adapter = TenantPostgrestAdapter(
             supabase_url="https://synthetic-project.supabase.co",
-            server_headers={"apikey": "synthetic-server-key"},
+            server_headers={
+                "apikey": "synthetic-server-key",
+                "Authorization": "Bearer synthetic-server-token",
+            },
             request_fn=self.transport,
         )
         self.tenant_a = make_context(COMPANY_A, "synthetic-a")
@@ -249,6 +252,21 @@ class TenantPostgrestAdapterTests(unittest.TestCase):
             TenantPostgrestAdapter(
                 supabase_url="https://synthetic-project.supabase.co",
                 server_headers={},
+                request_fn=self.transport,
+            )
+        with self.assertRaises(TenantAdapterError):
+            TenantPostgrestAdapter(
+                supabase_url="https://synthetic-project.supabase.co",
+                server_headers={"apikey": "synthetic-server-key"},
+                request_fn=self.transport,
+            )
+        with self.assertRaises(TenantAdapterError):
+            TenantPostgrestAdapter(
+                supabase_url="https://synthetic-project.supabase.co",
+                server_headers={
+                    "apikey": "synthetic-server-key",
+                    "Authorization": "Basic not-a-bearer-token",
+                },
                 request_fn=self.transport,
             )
         with self.assertRaises(TenantAdapterError):

@@ -161,6 +161,32 @@ class TenantIdentityBridgeTests(unittest.TestCase):
                         now=NOW,
                     )
 
+    def test_rejects_extreme_or_negative_numeric_date_claims_without_crashing(self):
+        invalid_claims = (
+            {"iat": 10**10000},
+            {"exp": 10**10000},
+            {"iat": -1},
+            {"exp": -1},
+        )
+        for claims in invalid_claims:
+            with self.subTest(claims=list(claims)):
+                with self.assertRaises(TenantAccessDenied):
+                    resolve_streamlit_tenant(
+                        user=user(**claims), allowed_emails=ALLOWLIST,
+                        expected_issuer=ISSUER,
+                        membership_lookup=lambda *_: [membership()], now=NOW,
+                    )
+
+    def test_rejects_invalid_server_clock_without_crashing(self):
+        for invalid_now in (10**10000, -1, float("inf"), float("nan")):
+            with self.subTest(now_type=type(invalid_now).__name__):
+                with self.assertRaises(TenantAccessDenied):
+                    resolve_streamlit_tenant(
+                        user=user(), allowed_emails=ALLOWLIST,
+                        expected_issuer=ISSUER,
+                        membership_lookup=lambda *_: [membership()], now=invalid_now,
+                    )
+
     def test_rejects_future_issued_token_beyond_clock_skew(self):
         with self.assertRaises(TenantAccessDenied):
             resolve_streamlit_tenant(

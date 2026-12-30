@@ -44,12 +44,25 @@ class TenantPostgrestAdapter:
         authorization = normalized_headers.get("authorization")
         if not isinstance(api_key, str) or not api_key.strip():
             raise TenantAdapterError("A server-side Supabase API key header is required.")
-        if (
-            not isinstance(authorization, str)
-            or not authorization.strip().lower().startswith("bearer ")
-            or not authorization.strip()[7:].strip()
-        ):
-            raise TenantAdapterError("A server-side Supabase Bearer authorization header is required.")
+
+        # Supabase's newer sb_secret_* keys are API keys, not JWTs: send them
+        # as apikey only. Legacy service-role JWTs require the same token in
+        # both headers. Reject all other/mixed shapes rather than guessing.
+        if api_key.startswith("sb_secret_"):
+            if authorization is not None:
+                raise TenantAdapterError(
+                    "A Supabase secret API key must not be combined with Authorization."
+                )
+        elif api_key.startswith("eyJ") and api_key.count(".") == 2:
+            expected_bearer = f"Bearer {api_key}"
+            if authorization != expected_bearer:
+                raise TenantAdapterError(
+                    "A legacy service-role JWT must match in apikey and Bearer authorization."
+                )
+        else:
+            raise TenantAdapterError(
+                "Unsupported Supabase server credential format; client and unknown keys are rejected."
+            )
         if not callable(request_fn):
             raise TenantAdapterError("A trusted HTTP request function is required.")
         self._base_url = supabase_url.rstrip("/")

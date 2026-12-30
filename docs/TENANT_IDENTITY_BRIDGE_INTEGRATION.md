@@ -26,10 +26,10 @@ The future adapter must:
 3. Match one enabled private identity-link row and join `public.company_members` using its `user_id`.
 4. Return all matching membership rows, including duplicates, with `issuer`, `subject`, `company_id`, `role`, and boolean `enabled`.
 5. Return all rows needed to detect ambiguous memberships; never silently select the first row.
-6. Fail closed on network errors, permission errors, malformed responses, missing links, disabled links, zero memberships, multiple memberships, and timeouts.
+6. Fail closed on network errors, permission errors, malformed responses, missing links, disabled links, zero memberships, duplicate identity links, malformed membership rows, and timeouts. Multiple distinct company memberships are supported with explicit selection.
 7. Never accept a user ID, company ID, role, issuer, subject, or enabled state supplied by a form, query parameter, URL, or editable session state.
 
-The resolver requires exactly one enabled membership, a valid UUID company ID, and one of the currently supported roles: `owner`, `admin`, or `agent`.
+The identity link must be unique and enabled. The resolver supports multiple company memberships, but requires an explicit selected company when more than one exists; the selected company must match exactly one returned row with a valid UUID and role (`owner`, `admin`, or `agent`).
 
 ## Authentication integration remains a separate gate
 

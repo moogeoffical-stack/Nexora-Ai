@@ -57,6 +57,75 @@ class TenantPostgrestAdapterTests(unittest.TestCase):
         self.tenant_a = make_context(COMPANY_A, "synthetic-a")
         self.tenant_b = make_context(COMPANY_B, "synthetic-b")
 
+    def test_ticket_insert_attaches_trusted_company_and_verifies_returned_row(self):
+        self.transport.response = FakeResponse([{
+            "ticket_id": TICKET_ID,
+            "company_id": COMPANY_A,
+        }])
+        row = self.adapter.create_ticket(self.tenant_a, {
+            "ticket_id": TICKET_ID,
+            "organization_name": "Synthetic display label",
+            "priority": "NORMAL",
+            "customer_issue": "Synthetic issue",
+            "delivery_status": "Created",
+            "email_status": "Pending",
+        })
+        method, url, kwargs = self.transport.calls[0]
+        self.assertEqual(method, "POST")
+        self.assertTrue(url.endswith("/rest/v1/nexora_tickets"))
+        self.assertEqual(kwargs["json"]["company_id"], COMPANY_A)
+        self.assertEqual(kwargs["json"]["ticket_id"], TICKET_ID)
+        self.assertEqual(row["company_id"], COMPANY_A)
+
+    def test_ticket_insert_rejects_foreign_tenant_response(self):
+        self.transport.response = FakeResponse([{
+            "ticket_id": TICKET_ID,
+            "company_id": COMPANY_B,
+        }])
+        with self.assertRaises(TenantAdapterError):
+            self.adapter.create_ticket(self.tenant_a, {"ticket_id": TICKET_ID})
+        self.assertEqual(self.transport.calls[0][2]["json"]["company_id"], COMPANY_A)
+
+    def test_ticket_insert_rejects_caller_supplied_company_id_before_network(self):
+        with self.assertRaises(TenantAccessDenied):
+            self.adapter.create_ticket(self.tenant_a, {
+                "ticket_id": TICKET_ID,
+                "company_id": COMPANY_B,
+            })
+        self.assertEqual(self.transport.calls, [])
+
+    def test_audit_log_insert_attaches_trusted_company_and_verifies_returned_row(self):
+        self.transport.response = FakeResponse([{"id": 42, "company_id": COMPANY_B}])
+        row = self.adapter.create_audit_log(self.tenant_b, {
+            "company_name": "Synthetic Bank B",
+            "user_query": "Synthetic question",
+            "ai_response": "Synthetic answer",
+        })
+        method, url, kwargs = self.transport.calls[0]
+        self.assertEqual(method, "POST")
+        self.assertTrue(url.endswith("/rest/v1/nexora_logs"))
+        self.assertEqual(kwargs["json"]["company_id"], COMPANY_B)
+        self.assertEqual(row["company_id"], COMPANY_B)
+
+    def test_audit_log_insert_rejects_foreign_tenant_response(self):
+        self.transport.response = FakeResponse([{"id": 43, "company_id": COMPANY_A}])
+        with self.assertRaises(TenantAdapterError):
+            self.adapter.create_audit_log(self.tenant_b, {
+                "company_name": "Synthetic Bank B",
+                "user_query": "Synthetic question",
+                "ai_response": "Synthetic answer",
+            })
+
+    def test_audit_log_insert_rejects_caller_supplied_company_id_before_network(self):
+        with self.assertRaises(TenantAccessDenied):
+            self.adapter.create_audit_log(self.tenant_a, {
+                "company_name": "Synthetic Bank A",
+                "user_query": "Synthetic question",
+                "ai_response": "Synthetic answer",
+                "company_id": COMPANY_B,
+            })
+        self.assertEqual(self.transport.calls, [])
+
     def test_ticket_list_always_uses_context_company_filter(self):
         self.adapter.list_tickets(self.tenant_a, limit=999)
         method, url, kwargs = self.transport.calls[0]

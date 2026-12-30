@@ -218,6 +218,17 @@ class TenantInsertTests(unittest.TestCase):
         with self.assertRaises(TenantAccessDenied):
             tenant_insert_payload(self.tenant_a, ["not", "a", "mapping"])
 
+    def test_insert_requires_valid_ticket_id(self):
+        for payload in (
+            {},
+            {"ticket_id": ""},
+            {"ticket_id": " "},
+            {"ticket_id": "x" * 129},
+            {"ticket_id": "NXR-1,company_id.eq.injected"},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(TenantAccessDenied):
+                tenant_insert_payload(self.tenant_a, payload)
+
 
 class TenantAuditLogInsertTests(unittest.TestCase):
     def setUp(self):

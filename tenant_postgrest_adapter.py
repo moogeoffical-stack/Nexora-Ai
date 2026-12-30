@@ -34,8 +34,22 @@ class TenantPostgrestAdapter:
     ) -> None:
         if not isinstance(supabase_url, str) or not supabase_url.startswith("https://"):
             raise TenantAdapterError("A valid HTTPS Supabase URL is required.")
-        if not isinstance(server_headers, Mapping) or not server_headers.get("apikey"):
+        if not isinstance(server_headers, Mapping):
             raise TenantAdapterError("Server-side Supabase headers are required.")
+        normalized_headers = {
+            str(key).lower(): value for key, value in server_headers.items()
+            if isinstance(key, str)
+        }
+        api_key = normalized_headers.get("apikey")
+        authorization = normalized_headers.get("authorization")
+        if not isinstance(api_key, str) or not api_key.strip():
+            raise TenantAdapterError("A server-side Supabase API key header is required.")
+        if (
+            not isinstance(authorization, str)
+            or not authorization.strip().lower().startswith("bearer ")
+            or not authorization.strip()[7:].strip()
+        ):
+            raise TenantAdapterError("A server-side Supabase Bearer authorization header is required.")
         if not callable(request_fn):
             raise TenantAdapterError("A trusted HTTP request function is required.")
         self._base_url = supabase_url.rstrip("/")

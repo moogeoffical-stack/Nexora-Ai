@@ -9,16 +9,25 @@ Two fail-closed entry points now exist in `tenant_identity_bridge.py`:
 
 Both require a server-only lookup adapter. Neither entry point is wired into `app.py`; no database lookup adapter exists yet, and no production database change has been made. These are tested code seams, not a live tenant integration.
 
+## Identity mapping contract
+
+Google OIDC `sub` is not a Supabase Auth UUID. Never compare them as if they were the same value and never use email equality alone to authorize membership.
+
+The proposed identity-link table maps exact OIDC `issuer + subject` to `auth.users.id` (`user_id`). The trusted server-side lookup then joins `public.company_members` on `company_members.user_id = identity_link.user_id`. The company ID and role must come from `company_members`; do not duplicate those authorization fields in the identity-link table.
+
+An authorized operator must verify the identity-to-Auth-user relationship from trusted Supabase Auth identity data or an independently verified administrative process before provisioning. No mapping is currently assumed or proven for the Nexora owner account.
+
 ## Required lookup contract
 
 The future adapter must:
 
 1. Run only on the server using a server-side credential that is never sent to the browser.
 2. Accept the exact validated OIDC `issuer` and `subject` strings.
-3. Return membership rows containing `issuer`, `subject`, `company_id`, `role`, and boolean `enabled`.
-4. Return all matching rows (including duplicates) so the resolver can reject zero or multiple matches.
-5. Fail closed on network errors, permission errors, malformed responses, and timeouts.
-6. Never accept a company ID, role, issuer, or subject supplied by a form, query parameter, URL, or editable session state.
+3. Match one enabled private identity-link row and join `public.company_members` using its `user_id`.
+4. Return all matching membership rows, including duplicates, with `issuer`, `subject`, `company_id`, `role`, and boolean `enabled`.
+5. Return all rows needed to detect ambiguous memberships; never silently select the first row.
+6. Fail closed on network errors, permission errors, malformed responses, missing links, disabled links, zero memberships, multiple memberships, and timeouts.
+7. Never accept a user ID, company ID, role, issuer, subject, or enabled state supplied by a form, query parameter, URL, or editable session state.
 
 The resolver requires exactly one enabled membership, a valid UUID company ID, and one of the currently supported roles: `owner`, `admin`, or `agent`.
 
@@ -30,7 +39,7 @@ That is suitable for the current restricted single-owner deployment, but it is n
 
 Before multi-company activation, implement and test a separate app authentication path that:
 - Continues to require a validated, logged-in OIDC identity, an exact configured issuer, a stable non-empty subject, and a verified email.
-- Uses the server-side issuer + subject membership lookup as the authorization decision for ordinary company users.
+- Uses the server-side OIDC-to-Auth-user link plus `company_members` lookup as the authorization decision for ordinary company users.
 - Keeps any platform-owner or emergency-operator allowlist separate from ordinary company membership.
 - Does not authorize by email domain, company name, user-editable session values, or a client-supplied company ID.
 - Preserves the existing single-owner sign-in behavior until the replacement path has passed staging and regression tests.
@@ -40,8 +49,10 @@ Before multi-company activation, implement and test a separate app authenticatio
 Before implementing the adapter, an authorized project operator must verify—without exposing secrets:
 
 - The actual primary key and data type of `public.companies.id`.
-- The actual definitions, foreign keys, unique constraints, and RLS policies for `public.company_members`.
-- Whether the proposed private membership mapping table exists and its effective grants/default privileges.
+- The actual definitions, foreign keys, unique constraints, and RLS policies for `public.company_members`, especially `user_id`, `company_id`, and `role`.
+- The actual relationship between `company_members.user_id` and `auth.users.id`.
+- Whether the Google identity is linked to that Supabase Auth user, based on trusted Auth identity data; do not infer this from email equality.
+- Whether the proposed private identity-link table exists and its effective grants/default privileges.
 - A server-only lookup route that does not require exposing the `private` schema to anon/authenticated clients. Do not assume a public RPC exists.
 - The exact configured Google OIDC issuer observed in the authenticated server-side session.
 
@@ -65,7 +76,7 @@ Service-role requests bypass RLS, so every server-side read and update must have
 - Unit tests for both identity bridge entry points and the lookup adapter.
 - Two-tenant database integration tests using synthetic records.
 - Cross-tenant read and update attempts using known record IDs must be denied.
-- Missing, duplicate, disabled, malformed, and unavailable memberships must deny access.
+- Missing, duplicate, disabled, malformed, ambiguous, and unavailable memberships must deny access.
 - Tests proving an authorized employee can resolve tenant membership without being added to a global owner allowlist, while an identity with no membership is denied.
 - Existing login, ticket, alert, webhook, and security regression tests must remain green.
 

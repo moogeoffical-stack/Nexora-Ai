@@ -1832,11 +1832,84 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_chat, tab_analytics, tab_settings = st.tabs([
+tab_overview, tab_chat, tab_analytics, tab_settings = st.tabs([
+    "🏢 Enterprise Dashboard",
     "💬 AI Assistant & Commerce",
     "📊 Security, Tickets & Logs",
-    "🏢 Institution Settings & KB",
+    "⚙️ Institution Settings & KB",
 ])
+
+
+# -------------------- TAB 0: ENTERPRISE DASHBOARD --------------------
+with tab_overview:
+    st.subheader("🏢 Enterprise Operations Overview")
+    st.caption(
+        "Operational summary from the latest 100 persistent support tickets. "
+        "Counts are limited to the records loaded below."
+    )
+
+    dashboard_tickets, dashboard_error = load_cloud_tickets(limit=100)
+    if dashboard_tickets is None:
+        st.warning("Persistent ticket dashboard is unavailable.")
+        st.caption(dashboard_error)
+        st.info(
+            "No database permissions or records were changed. "
+            "Configure the approved server-side read key to display persistent tickets."
+        )
+    elif not dashboard_tickets:
+        st.info("No persistent support tickets were returned by Supabase.")
+    else:
+        high_priority_count = sum(
+            1 for ticket in dashboard_tickets
+            if any(
+                marker in str(ticket.get("priority", "")).upper()
+                for marker in ("HIGH", "URGENT")
+            )
+        )
+        standard_priority_count = sum(
+            1 for ticket in dashboard_tickets
+            if any(
+                marker in str(ticket.get("priority", "")).upper()
+                for marker in ("NORMAL", "LOW")
+            )
+        )
+        email_sent_count = sum(
+            1 for ticket in dashboard_tickets
+            if str(ticket.get("email_status", "")).strip().lower() in ("sent", "delivered")
+        )
+        webhook_accepted_count = sum(
+            1 for ticket in dashboard_tickets
+            if "webhook accepted" in str(ticket.get("delivery_status", "")).lower()
+        )
+
+        metric_cols = st.columns(5)
+        metric_cols[0].metric("Tickets Loaded", len(dashboard_tickets))
+        metric_cols[1].metric("High / Urgent", high_priority_count)
+        metric_cols[2].metric("Normal / Low", standard_priority_count)
+        metric_cols[3].metric("Gmail Alerts Sent", email_sent_count)
+        metric_cols[4].metric("Webhook Accepted", webhook_accepted_count)
+
+        st.caption(
+            "Gmail Sent means the configured inbox accepted the email. "
+            "Webhook Accepted means the endpoint accepted the event; neither confirms "
+            "that a human agent or bank team responded."
+        )
+        st.markdown("### Recent Ticket Activity")
+        safe_ticket_view = [
+            {
+                "Ticket ID": ticket.get("ticket_id", ""),
+                "Created (UTC)": ticket.get("created_at", ""),
+                "Priority": ticket.get("priority", ""),
+                "Delivery Status": ticket.get("delivery_status", ""),
+                "Email Status": ticket.get("email_status", ""),
+            }
+            for ticket in dashboard_tickets[:10]
+        ]
+        st.dataframe(safe_ticket_view, use_container_width=True, hide_index=True)
+        st.caption(
+            "Customer issue text is intentionally omitted from this overview to reduce "
+            "unnecessary exposure of potentially sensitive information."
+        )
 
 
 # -------------------- TAB 1: CHAT --------------------
